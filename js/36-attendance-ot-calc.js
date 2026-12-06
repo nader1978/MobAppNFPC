@@ -236,7 +236,7 @@ async function a2ELoad(say) {
   const _nz = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''), _keys = Object.keys((items.find(it => it.fields) || {}).fields || {}), _auto = _keys.find(k => _nz(k) === 'whslink') || _keys.find(k => _nz(k) === 'whsdesc');
   const _score = k => k ? items.filter(it => mgS((it.fields || {})[k])).length : 0; const _nameK = _keys.find(k => _nz(k) === 'employeename'); let whK = g('wh'); if (_auto && (!whK || _score(whK) === 0 || _score(_auto) > _score(whK))) { whK = _auto; M.wh = _auto; a2Save(); }
   items.forEach(it => { const f = it.fields || {}, id = mgS(f[g('id')]); if (!id) return; let wh = mgS(f[whK]); const lid = f[whK + 'LookupId'];
-    const o = { wh, area: g('area') ? mgS(f[g('area')]) : '', region: g('region') ? mgS(f[g('region')]) : '', name: g('name') ? mgS(f[g('name')]) : (_nameK ? mgS(f[_nameK]) : '') }; rows.set(atKey(id), o); if (!wh && lid != null) pend.push([o, String(lid)]); });
+    const _lk = Object.keys(f).find(x => /^(location_?id|loc_?id|whs?_?location_?id)$/i.test(x.replace(/_x0020_/gi, '_'))), o = { locid: _lk ? mgS(f[_lk]) : '', wh, area: g('area') ? mgS(f[g('area')]) : '', region: g('region') ? mgS(f[g('region')]) : '', name: g('name') ? mgS(f[g('name')]) : (_nameK ? mgS(f[_nameK]) : '') }; rows.set(atKey(id), o); if (!wh && lid != null) pend.push([o, String(lid)]); });
   if (pend.length && mg.cfg.list.whs && mgMapOk('whs')) { say('Resolving the WHs lookup…'); const src = await mgReadList('whs', say), nm = mg.cfg.map.whs.wh, byId = new Map(src.map(s => [String(s.id), mgS((s.fields || {})[nm])])); pend.forEach(([o, l]) => { o.wh = byId.get(l) || ''; }); }
   rows.forEach(o => { if (!o.wh) noWh++; });
   a2E.rows = rows; a2E.loaded = Date.now(); a2ESaveCache(); a2Bump(); return { n: rows.size, noWh };
@@ -312,7 +312,7 @@ function mgApplyAtt(keep) {
   if (!at.rows.length) atLoad(); if (!at.rows.length) return false;
   const R = mgAttRows(), rows = R.rows, emp = R.emp, sp = R.sp, nk = a2nk;
   mg.rows = rows; const bud = new Map(); (sp.whs || []).forEach(h => bud.set(nk(h.wh), (bud.get(nk(h.wh)) || 0) + h.bud)); mg.whs = (sp.whs && sp.whs.length) ? [...emp.entries()].map(([wh, s]) => ({ wh, bud: bud.get(nk(wh)) || 0, act: s.size })) : []; mg.trg = sp.trg || [];
-  const ds = rows.map(r => r.date).sort(); if (!keep || !mg.f.from) { mg.f.from = ds[0] || ''; mg.f.to = ds[ds.length - 1] || ''; mg.f.area = []; mg.f.region = []; mg.f.wh = []; }
+  const ds = rows.map(r => r.date).sort(); if (!keep || !mg.f.from) { [mg.f.from, mg.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); mg.f.area = []; mg.f.region = []; mg.f.wh = []; }
   mg.loaded = Date.now(); const h = document.querySelector('#mgFHost'); if (h) h.dataset.sig = ''; return rows.length > 0;
 }
 function a2MgSrcUi() {
@@ -338,7 +338,7 @@ a2Load(); a2ELoadCache();
     const s = document.querySelector('#mgSrc');
     if (s) { s.addEventListener('change', () => { mgInit(); mg.cfg.src = s.value; mgSaveCfg();
       if (mg.cfg.src !== 'sp') { mg.tab = 'rep'; if (!mgApplySrc()) { sectionToast(!at.rows.length ? 'Upload the attendance report first (Attendance Analytics).' : 'Load the Mngt Daily Report data first (Lists & mapping) — the variance needs both sides.', 'warn'); mg.cfg.src = 'sp'; mgSaveCfg(); mg.rows = (mg.sp && mg.sp.rows) || []; } }
-      else if (mg.sp) { mg.rows = mg.sp.rows; mg.whs = mg.sp.whs; mg.trg = mg.sp.trg; const ds = mg.rows.map(r => r.date).sort(); mg.f.from = ds[0] || ''; mg.f.to = ds[ds.length - 1] || ''; mg.f.area = []; mg.f.region = []; mg.f.wh = []; mg.loaded = Date.now(); document.querySelector('#mgFHost').dataset.sig = ''; } else { mg.rows = []; mg.whs = []; mg.trg = []; }
+      else if (mg.sp) { mg.rows = mg.sp.rows; mg.whs = mg.sp.whs; mg.trg = mg.sp.trg; const ds = mg.rows.map(r => r.date).sort(); [mg.f.from, mg.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); mg.f.area = []; mg.f.region = []; mg.f.wh = []; mg.loaded = Date.now(); document.querySelector('#mgFHost').dataset.sig = ''; } else { mg.rows = []; mg.whs = []; mg.trg = []; }
       a2MgSrcUi(); mgRefresh(); }); }
     const n = document.querySelector('#mgAttNote'); if (n) n.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); if (!a) return; e.preventDefault(); if (a.dataset.go === 'mglinks') { mg.tab = 'links'; mgRefresh(); } else if (a.dataset.go === 'otrules') { const nv = document.querySelector('.nav-item[data-view="otrules"]'); if (nv) nv.click(); } else a2GoAtt(a.dataset.go); });
   };
@@ -403,7 +403,7 @@ function a2MapRender(p, host) {
   <tr><td><b>2 · Warehouse</b></td><td style="color:var(--gray-400)">— (through the employee)</td><td class="combo-cell" data-c="emp.wh"></td><td class="combo-cell" data-c="mg.wh"></td><td>${ck.wh}</td></tr>
   <tr><td><b>3 · Day</b></td><td>Date</td><td style="color:var(--gray-400)">—</td><td class="combo-cell" data-c="mg.date"></td><td>${ck.day}</td></tr></tbody></table></div>
   <div class="fd-wrap" style="margin-top:8px"><table class="fd-tbl"><thead><tr><th>Figure compared</th><th>🕒 Taken from the attendance file</th><th>📊 Mngt Daily Report column</th><th>Check (all linked warehouses)</th></tr></thead><tbody>
-  ${A2_MEAS.map(x => `<tr><td><b>${x.label}</b></td><td><select data-m="${x.k}" style="margin:0;min-width:280px">${x.opts.map(o => `<option value="${o[0]}" ${m[x.k] === o[0] ? 'selected' : ''}>${plEsc(o[1])}</option>`).join('')}</select></td><td class="combo-cell" data-c="mg.${x.mg}" style="min-width:300px"></td><td>${tc(x.k)}</td></tr>`).join('')}
+  ${A2_MEAS.map(x => `<tr><td><b>${escapeHtml(x.label)}</b></td><td><select data-m="${x.k}" style="margin:0;min-width:280px">${x.opts.map(o => `<option value="${o[0]}" ${m[x.k] === o[0] ? 'selected' : ''}>${plEsc(o[1])}</option>`).join('')}</select></td><td class="combo-cell" data-c="mg.${x.mg}" style="min-width:300px"></td><td>${tc(x.k)}</td></tr>`).join('')}
   <tr><td><b>Staff on duty</b></td><td>People present that day (any punch, or hours)</td><td class="combo-cell" data-c="mg.staff"></td><td>${!T ? '<span class="text-sm" style="color:var(--gray-500)">needs both lists</span>' : `Σ person-days <b>${plF(T.A.staff, 0)}</b> · Σ entered <b>${plF(T.E.staff, 0)}</b> · Δ <b>${plF(T.A.staff - T.E.staff, 0)}</b>`}</td></tr></tbody></table></div></details>`;
   const set = {
     'emp.id': [a2E.cols, () => a2.cfg.emp.map.id, v => { a2.cfg.emp.map.id = v; a2Save(); }], 'emp.wh': [a2E.cols, () => a2.cfg.emp.map.wh, v => { a2.cfg.emp.map.wh = v; a2Save(); }]
@@ -444,7 +444,7 @@ function mgApplyVar(keep) {
   A.forEach(r => { const o = get(r); if (!o.area) o.area = r.area || ''; if (!o.region) o.region = r.region || ''; const a = o.A; a.nh += r.nh; a.not += r.not; a.wo += r.wo; a.po += r.po; a.staff += r.staff || 0; a.n++; });
   const rows = [...m.values()].map(o => { [o.E, o.A].forEach(x => { x.ot = x.not + x.wo + x.po; x.hrs = x.nh + x.ot; }); o.side = o.E.n && o.A.n ? 'both' : o.E.n ? 'ent' : 'att'; o.nh = o.E.nh; o.not = o.E.not; o.wo = o.E.wo; o.po = o.E.po; o.ot = o.E.ot; o.hrs = o.E.hrs; return o; });
   const sp = mg.sp; mg.rows = rows; mg.whs = sp.whs || []; mg.trg = sp.trg || [];
-  const ds = rows.map(r => r.date).sort(); if (!keep || !mg.f.from) { mg.f.from = ds[0] || ''; mg.f.to = ds[ds.length - 1] || ''; mg.f.area = []; mg.f.region = []; mg.f.wh = []; }
+  const ds = rows.map(r => r.date).sort(); if (!keep || !mg.f.from) { [mg.f.from, mg.f.to] = RNG31.dflt(ds[0], ds[ds.length - 1]); mg.f.area = []; mg.f.region = []; mg.f.wh = []; }
   mg.loaded = Date.now(); const h = document.querySelector('#mgFHost'); if (h) h.dataset.sig = ''; return rows.length > 0;
 }
 function mgVarCalc() {

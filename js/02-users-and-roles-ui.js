@@ -6,9 +6,14 @@ const FEAT_LIST = [
   ['expand', '⤢ Expand', 'Open lists in the full-screen expanded view'],
   ['fdedit', '✏ F&D trip editing', 'Change actual quantities, add / remove items and batches, status, plate, driver'],
   ['xlstyle', '🎨 Excel style settings', 'Change the Excel export style and the company name'],
-  ['mgsetup', '🔌 Management report — lists & mapping', 'See and change the SharePoint lists and column mapping of the Management Daily Report. OFF unless ticked — everyone else just uses the settings fixed by the administrator.', 'optin']
+  ['mgsetup', '🔌 Management report — lists & mapping', 'See and change the SharePoint lists and column mapping of the Management Daily Report. OFF unless ticked — everyone else just uses the settings fixed by the administrator.', 'optin'],
+  ['wmv_manual', '✋ WHs Movements — Manual outbound', 'Show the “Manual outbound” tab: the user records the batches that were really picked (a different batch than FEFO suggested). OFF unless ticked.', 'optin'],
+  ['wmv_demand', '📋 WHs Movements — Demand & pick list', 'Show the “Demand & pick list” tab.'],
+  ['wmv_transit', '🚚 WHs Movements — Pick transit (to confirm)', 'Show the “Pick transit (to confirm)” tab.'],
+  ['wmv_reloc', '🔁 WHs Movements — Relocate pallets', 'Show the “Relocate pallets” tab.']
 ];
-const featOk = k => !currentUser || currentUser.role === 'admin' || (k === 'mgsetup' ? !!(currentUser.features && currentUser.features.mgsetup === true) : (!currentUser.features || currentUser.features[k] !== false));
+const FEAT_OPTIN = new Set(FEAT_LIST.filter(f => f[3] === 'optin').map(f => f[0]));
+const featOk = k => !currentUser || currentUser.role === 'admin' || (FEAT_OPTIN.has(k) ? !!(currentUser.features && currentUser.features[k] === true) : (!currentUser.features || currentUser.features[k] !== false));
 const featBlock = k => { if (featOk(k)) return false; const f = FEAT_LIST.find(x => x[0] === k); try { sectionToast('🔒 ' + (f ? f[1].replace(/^\S+\s/, '') : k) + ' is switched off for your account. Contact an administrator.', 'warn'); } catch (e) {} return true; };
 
 function getUserAllowedLists() {
@@ -61,18 +66,24 @@ $('loginForm').addEventListener('submit', async (e) => {
 
   btn.disabled = true; btn.textContent = 'Signing in...';
   try {
-    let user = null, viaSP = false; const lc = lulCfg(), spOn = lc.on && lc.pwOn;
+    let user = null, viaSP = false, spWhy = ''; const lc = lulCfg(), spOn = lc.on && lc.pwOn;
     if (spOn) {   // username + password are validated against the SharePoint list
       btn.textContent = 'Checking SharePoint…'; const r = await lulLogin(username, password);
-      if (r.state === 'ok') { user = r.user; viaSP = true; }
-      else if (r.state === 'bad' || r.state === 'off') { errEl.textContent = r.msg; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in refused: ' + username + ' (' + r.state + ')'); } catch (e) {} return; }
+      if (r.state === 'ok') { user = r.user; viaSP = true; window.__loginVia = r.via || ''; } else if (r.state === 'unreach') spWhy = r.msg || '';
+      else if (r.state === 'bad' || r.state === 'off') { errEl.textContent = r.msg; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in refused: ' + username + ' — ' + (r.why || r.state)); } catch (e) {} return; }
     }
     if (!viaSP) {
       user = findUser(username);
-      if (!user) { errEl.textContent = spOn ? 'SharePoint could not be reached — only administrators can sign in offline.' : 'Invalid username or password.'; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in refused: ' + username + ' (unknown user)'); } catch (e) {} return; }
-      const hash = await hashPassword(password, user.salt);
-      if (hash !== user.hash) { errEl.textContent = 'Invalid username or password.'; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in refused: ' + username + ' (wrong password)'); } catch (e) {} return; }
-      if (spOn && !(user.builtin || (lc.adm && user.role === 'admin'))) { errEl.textContent = 'SharePoint (' + lc.list + ') could not be reached — only administrators can sign in while it is offline. Try again in a moment.'; errEl.classList.add('visible'); return; }
+      const retry = 'We could not verify your account right now — SharePoint could not be reached' + (spWhy ? ' (' + spWhy.slice(0, 90) + ')' : '') + '. Please check the connection and press Sign in again.';
+      if (!user) { errEl.textContent = spOn ? retry : 'Invalid username or password.'; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in refused: ' + username + (spOn ? ' (SharePoint unreachable)' : ' (unknown user)')); } catch (e) {} return; }
+      const hash = user.salt ? await hashPassword(password, user.salt) : '';
+      if (user.fromSP && spOn && !user.builtin) {   /* a SharePoint user while SharePoint is unreachable: the password proven in the last 14 days counts */
+        const okC = user.cHash && user.cSalt && Date.now() - (user.cAt || 0) < 14 * 864e5 && (await hashPassword(password, user.cSalt)) === user.cHash;
+        if (!okC) { errEl.textContent = retry; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in not verified: ' + username + ' (SharePoint unreachable)'); } catch (e) {} return; }
+      } else {
+        if (hash !== user.hash) { errEl.textContent = 'Invalid username or password.'; errEl.classList.add('visible'); try { addActivity('auth', 'Sign-in refused: ' + username + ' (wrong password)'); } catch (e) {} return; }
+        if (spOn && !(user.builtin || (lc.adm && user.role === 'admin'))) { errEl.textContent = retry; errEl.classList.add('visible'); return; }
+      }
     }
     if (user.mustChangePassword && !viaSP) {
       const newPass = prompt('First-time sign-in. Set a new password (min 6 characters):');
@@ -98,10 +109,11 @@ $('loginForm').addEventListener('submit', async (e) => {
 });
 
 $('logoutBtn').addEventListener('click', () => {
-  if (!confirm('Sign out?')) return;
+  const auto = window.__orbitAutoLogout === true; window.__orbitAutoLogout = false; /* automatic (security/idle) sign-out: no confirmation */
+  if (!auto && !confirm('Sign out?')) return;
   currentUser = null;
   saveSession();
-  addActivity('auth', 'Signed out');
+  if (!auto) addActivity('auth', 'Signed out');
   showLogin();
 });
 
@@ -111,6 +123,7 @@ function onLoginComplete() {
   $('userRole').className = 'user-role ' + currentUser.role;
   $('userAvatar').textContent = (currentUser.displayName || '?').charAt(0).toUpperCase();
   addActivity('auth', `Signed in as ${currentUser.username}`);
+  try { if (window.__loginVia) addActivity('auth', 'Sign-in check: ' + currentUser.username + ' matched ' + window.__loginVia); window.__loginVia = ''; } catch (e) {}
   activityLog = []; loadActivity(); renderActivity();
   loadProfiles(); renderProfileSwitcher();
   if (!exporterPicker) {
@@ -426,7 +439,7 @@ function userForm_open({ mode, user }) {
         <div class="form-group" data-uf="role"><label>Role</label><select id="ufRole"><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="admin">Admin</option></select></div>
         <div class="form-group"><label>User email <span class="hint">— added in CC by default when sharing by email</span></label><input type="email" id="ufEmail" placeholder="name@company.com" /></div>
         <div class="form-group"><label>Line manager email <span class="hint">— used in TO by default when sharing by email</span></label><input type="email" id="ufMgr" placeholder="manager@company.com" /></div>
-        <div class="form-group" data-uf="loc"><label>Location ID <span class="hint">— the warehouse this user works in. It limits what he sees and is saved with his uploads. Empty or 0 = all locations; several: 4,5</span></label><input type="text" id="ufLoc" placeholder="e.g. 4" /></div>
+        <div class="form-group" data-uf="loc"><label>Location ID <span class="hint">— the warehouse this user works in. It limits what he sees and is saved with his uploads. Several: 4,5 · <b>0</b> (or ALL) = every location, for admin staff who are not administrators · empty = a non-admin sees no location data (admins always see all)</span></label><input type="text" id="ufLoc" placeholder="e.g. 4 — or 0 for all" /></div>
         <div class="form-group" data-uf="prof"><label>Side-panel profile <span class="hint">— which sections open for this user by default. “Auto” follows his job title (Users page → Default sections by job title)</span></label><select id="ufProf"><option value="">Auto (by job title)</option></select></div>
         <div class="form-group" data-uf="password"><label>Initial password <span class="hint">— min 6 characters</span></label><input type="password" id="ufPassword" autocomplete="new-password" /></div>
       </div>
@@ -492,10 +505,10 @@ function renderUsersView() {
     else if (visCount === 0) listsLabel = '<em>All lists (no restriction)</em>';
     else listsLabel = `${visCount} visible · ${edCount || visCount} editable`;
     return `<tr>
-      <td><code>${escapeHtml(u.username)}</code>${u.mustChangePassword ? ' <span class="badge required">CHANGE PW</span>' : ''}</td>
+      <td><code>${escapeHtml(u.username)}</code>${u.mustChangePassword ? ' <span class="badge required">CHANGE PW</span>' : ''}${u.spOff ? ' <span class="badge required" title="Switched off in the SharePoint login list">⛔ OFF in SharePoint</span>' : ''}</td>
       <td>${escapeHtml(u.displayName)}</td>
       <td><span class="badge role-${u.role}">${ROLES[u.role].label}</span></td>
-      <td style="font-size:12px;">${u.locationId ? '📍 ' + escapeHtml(u.locationId) : '<em>all</em>'}${u.bu ? '<br><span style="color:var(--gray-500);">' + escapeHtml(u.bu) + '</span>' : ''}${typeof locWhName === 'function' && locWhName(u) ? '<br><span style="color:var(--gray-500);">' + escapeHtml(locWhName(u)) + '</span>' : ''}</td>
+      <td style="font-size:12px;">${String(u.locationId || '').trim() === '0' ? '📍 0 — all locations' : u.locationId ? '📍 ' + escapeHtml(u.locationId) : '<em>' + (u.role === 'admin' ? 'all' : 'none') + '</em>'}${u.bu ? '<br><span style="color:var(--gray-500);">' + escapeHtml(u.bu) + '</span>' : ''}${typeof locWhName === 'function' && locWhName(u) ? '<br><span style="color:var(--gray-500);">' + escapeHtml(locWhName(u)) + '</span>' : ''}</td>
       <td style="font-size:12px;">${typeof tpLabel === 'function' && tpLabel(u) ? '🧭 ' + escapeHtml(tpLabel(u)) : '<em>' + (u.role === 'admin' ? 'all (admin)' : 'all') + '</em>'}${u.spProfile ? '<br><span style="color:var(--gray-500);">SharePoint: ' + escapeHtml(u.spProfile) + '</span>' : ''}</td>
       <td style="font-size:12px;">${u.email ? escapeHtml(u.email) : '<em>— no email —</em>'}<br><span style="color:var(--gray-500);">Mgr: ${u.managerEmail ? escapeHtml(u.managerEmail) : '—'}</span></td>
       <td style="font-size:12px;">${listsLabel}</td>

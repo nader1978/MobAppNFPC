@@ -8,8 +8,10 @@
 const LOC_CFG = LS_BASE + '_loc_cfg';
 const locCfg = () => { try { return Object.assign({ hideBlank: true }, JSON.parse(localStorage.getItem(LOC_CFG) || '{}')); } catch (e) { return { hideBlank: true }; } };
 const locNorm = v => String(v == null ? '' : v).trim().replace(/\.0+$/, '').toLowerCase();
-const locIds = u => String(u && u.locationId != null ? u.locationId : '').split(/[,;\/\s]+/).map(locNorm).filter(x => x && x !== '0');
-const locScoped = () => !!currentUser && !currentUser.builtin && !(typeof isAdmin === 'function' && isAdmin());   /* every non-admin is limited to his Location ID(s) — no Location ID = no location data; only admins see all */
+const locTok = u => String(u && u.locationId != null ? u.locationId : '').split(/[,;\/\s]+/).map(locNorm).filter(Boolean);
+const locAll = u => locTok(u).some(x => x === 'all' || x === '*' || x === '0');   /* Location ID = 0 (or ALL / *) → admin-type staff who see every location without being an administrator */
+const locIds = u => locTok(u).filter(x => x && x !== '0' && x !== 'all' && x !== '*');
+const locScoped = () => !!currentUser && !currentUser.builtin && !(typeof isAdmin === 'function' && isAdmin()) && !locAll(currentUser);   /* every non-admin is limited to his Location ID(s) — no Location ID = no location data; only admins see all */
 const locColOf = (listId, fields) => {
   const T = (window.SP_COLT || {})[listId], isLoc = k => { const n = normalize(String(k).replace(/_x0020_/gi, '')); return n === 'locationid' || n === 'locid' || n === 'whlocationid' || n === 'warehouselocationid' || n === 'locationlink'; };
   if (T) { const k = Object.keys(T).find(x => isLoc(x) || isLoc(T[x].displayName || '')); if (k) return k; }
@@ -18,7 +20,7 @@ const locColOf = (listId, fields) => {
 function locProfile(f) {   /* read the profile columns of a LoginUserList row */
   const get = re => { const k = Object.keys(f).find(x => re.test(normalize(x))); return k == null ? undefined : String(lulVals(f[k])[0] == null ? '' : lulVals(f[k])[0]).trim(); }, o = {};
   const P = get(/^websysaccessprofile$/), W = get(/^whsname$|^whname$|^warehousename$|^warehouse$|^locationname$|^locname$|^whsdesc$|^whdesc$/), L = get(/^locationid$/), B = get(/^budesc$|^bu$/), R = get(/^region$/), M = get(/^linemngr$|^linemanager$/), A = get(/^accesslevel$/), E = get(/^empid$/), T = get(/^title$|^jobtitle$/);
-  if (P !== undefined) o.spProfile = P; if (W !== undefined && W) o.whName = W; if (L !== undefined) o.locationId = L; if (B !== undefined) o.bu = B; if (R !== undefined) o.region = R; if (M !== undefined) o.lineMngr = M; if (A !== undefined) o.accessLevel = A; if (E !== undefined) o.empId = E; if (T !== undefined && T) o.jobTitle = T;
+  if (P !== undefined) o.spProfile = P; o.whName = W || ''; o.locationId = L === undefined ? '' : L;   /* the LoginUserList row is the only source: a missing / empty column clears any old value */ if (B !== undefined) o.bu = B; if (R !== undefined) o.region = R; if (M !== undefined) o.lineMngr = M; if (A !== undefined) o.accessLevel = A; if (E !== undefined) o.empId = E; if (T !== undefined && T) o.jobTitle = T;
   return o;
 }
 function locApplyRow(f) {   /* refresh the signed-in user's profile from SharePoint */
@@ -28,7 +30,7 @@ function locApplyRow(f) {   /* refresh the signed-in user's profile from SharePo
 }
 const locNameMap = () => { try { return (JSON.parse(localStorage.getItem(LS_BASE + '_tprof') || '{}').names) || {}; } catch (e) { return {}; } };
 function locWhName(u) { u = u || currentUser; if (!u) return ''; if (u.whName) return String(u.whName); const m = locNameMap(), ids = locIds(u); return ids.map(i => m[i] || m[String(+i)] || '').filter(Boolean).join(' / '); }
-function locText(u) { u = u || currentUser; const ids = locIds(u), n = locWhName(u); return ids.length ? '📍 ' + (n ? n + ' · ' : '') + 'Location ' + ids.join(', ') : (u === currentUser && locScoped() ? '📍 No Location ID — ask the admin' : '📍 All locations'); }
+function locText(u) { u = u || currentUser; const ids = locIds(u), n = locWhName(u); return ids.length ? '📍 ' + (n ? n + ' · ' : '') + 'Location ' + ids.join(', ') : (u && locAll(u)) ? '📍 All locations' : (u === currentUser && locScoped() ? '📍 No Location ID — ask the admin' : '📍 All locations'); }
 function locBadge() {
   const set = (el, t, ti) => { if (el.textContent !== t) el.textContent = t; if (el.title !== ti) el.title = ti; };
   const ids = currentUser ? locIds(currentUser) : [], ti = ids.length ? (locScoped() ? 'You see and upload data of this location only' : 'Admin — you see all locations; your uploads are stamped with this Location ID') : (locScoped() ? 'No Location ID is set for your user — location data is hidden until the admin sets it on the Users page' : 'Admin — all locations are shown');

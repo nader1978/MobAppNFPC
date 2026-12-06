@@ -65,8 +65,8 @@ const GLOBAL_KEY = LS_BASE + "_global";
 const SUGGESTION_ROW_LIMIT = 10000;
 
 const ROLES = {
-  viewer:   { label: 'Viewer',   perms: new Set(['exporter','planning','dailyplan','fdplan','mdp','roster','listan','locsign','att','mgt','mgw']) },
-  operator: { label: 'Operator', perms: new Set(['exporter','planning','planning-upload','dailyplan','dailyplan-upload','fdplan','fdplan-upload','logplan','mdp','roster','listan','locsign','att','mgt','mgw','foc','uploader','editor','editor-add','editor-edit','editor-json','scheduler','scheduler-upload']) },
+  viewer:   { label: 'Viewer',   perms: new Set(['exporter','planning','dailyplan','fdplan','mdp','roster','listan','locsign','att','g5','rpa','mgt','mgw']) },
+  operator: { label: 'Operator', perms: new Set(['exporter','planning','planning-upload','dailyplan','dailyplan-upload','fdplan','fdplan-upload','logplan','mdp','roster','listan','locsign','att','g5','rpa','mgt','mgw','foc','uploader','editor','editor-add','editor-edit','editor-json','scheduler','scheduler-upload']) },
   admin:    { label: 'Admin',    perms: new Set(['*']) },
 };
 
@@ -299,11 +299,11 @@ async function ms_init() {
   return ms_app;
 }
 function ms_spOrigin() { try { return new URL(getGlobalSiteUrl() || ms_cfg().siteUrl).origin; } catch (e) { return ''; } }
-async function ms_acquire(interactive) {
-  const app = await ms_init(); let acct = app.getAllAccounts()[0];
+async function ms_acquire(interactive, pick) {
+  const app = await ms_init(); let acct = pick ? null : (app.getActiveAccount() || app.getAllAccounts()[0]);   /* pick = let the user choose / type another Microsoft account */
   const graph = { scopes: ['https://graph.microsoft.com/Sites.ReadWrite.All', 'https://graph.microsoft.com/User.Read'] };
   let res;
-  if (!acct) { if (!interactive) return null; res = await app.loginPopup(graph); acct = res.account; }
+  if (!acct) { if (!interactive) return null; res = await app.loginPopup(pick ? { ...graph, prompt: 'select_account' } : graph); acct = res.account; try { app.setActiveAccount(acct); } catch (e) {} }
   try { res = await app.acquireTokenSilent({ ...graph, account: acct }); }
   catch (e) { if (!interactive) throw e; res = await app.acquireTokenPopup(graph); }
   const site = getGlobalSiteUrl() || ms_cfg().siteUrl;
@@ -313,18 +313,21 @@ async function ms_acquire(interactive) {
   } catch (e) { try { localStorage.removeItem(MS_SP_KEY); } catch (x) {} }
   return { account: acct, expiresOn: res.expiresOn };
 }
-async function ms_signIn(interactive = true) {
+async function ms_signIn(interactive = true, pick) {
   try {
     ms_status('Signing in…', 'info');
-    const r = await ms_acquire(interactive);
+    const r = await ms_acquire(interactive, pick);
     if (!r) { ms_status('Not signed in — click the token badge or "Sign in with Microsoft".', 'warn'); return false; }
-    if (!(getGlobalSiteUrl() || ms_cfg().siteUrl)) ms_status(`✅ Signed in as ${r.account.username}, but the SharePoint Site URL is still empty. Type it in “Global SharePoint Site URL” above (https://<tenant>.sharepoint.com/sites/<YourSite>), click Save IDs, then Refresh.`, 'warn'); else ms_status(`✅ Signed in as ${r.account.username}. The token renews automatically.`, 'success');
-    try { listsCache.clear(); applyGlobalSettingsToUI(); } catch (e) {}
+    if (!(getGlobalSiteUrl() || ms_cfg().siteUrl)) ms_status(`✅ Signed in as ${escapeHtml(r.account.username)}, but the SharePoint Site URL is still empty. Type it in “Global SharePoint Site URL” above (https://<tenant>.sharepoint.com/sites/<YourSite>), click Save IDs, then Refresh.`, 'warn'); else ms_status(`✅ Signed in as ${escapeHtml(r.account.username)}. The token renews automatically.`, 'success');
+    try { listsCache.clear(); applyGlobalSettingsToUI(); } catch (e) {} ms_showWho();
     clearInterval(ms_timer); ms_timer = setInterval(() => ms_acquire(false).then(() => { try { applyGlobalSettingsToUI(); } catch (e) {} }).catch(e => ms_status('⚠ Token renewal failed — sign in again. ' + e.message, 'warn')), 40 * 60 * 1000);
     return true;
   } catch (e) { window.ms_lastErr = String(e && (e.errorCode ? e.errorCode + ' — ' : '') + (e.errorMessage || e.message || e)).slice(0, 400); ms_status('✘ ' + (e.message || e), 'error'); return false; }
 }
-async function ms_signOut() { try { const app = await ms_init(); clearInterval(ms_timer); const a = app.getAllAccounts()[0]; clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} if (a) await app.logoutPopup({ account: a }); } catch (e) {} ms_status('Signed out.', 'warn'); try { applyGlobalSettingsToUI(); } catch (e) {} }
+async function ms_signOut() { try { const app = await ms_init(); clearInterval(ms_timer); const a = app.getAllAccounts()[0]; clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} if (a) await app.logoutPopup({ account: a }); } catch (e) {} ms_status('Signed out.', 'warn'); try { applyGlobalSettingsToUI(); } catch (e) {} ms_showWho(); }
+/* switch to another Microsoft username (and so another password): the old token is dropped and the Microsoft account picker opens */
+async function ms_switch() { try { clearGlobalSettings(); try { localStorage.removeItem(MS_SP_KEY); } catch (e) {} try { listsCache.clear(); } catch (e) {} } catch (e) {} return ms_signIn(true, true); }
+async function ms_showWho() { const el = document.querySelector('#msWho'); if (!el) return; try { if (!ms_configured() || location.protocol === 'file:') { el.textContent = ''; return; } const app = await ms_init(), a = app.getActiveAccount() || app.getAllAccounts()[0]; el.innerHTML = a ? '👤 Signed in as <b>' + String(a.username || '').replace(/</g, '&lt;') + '</b>' : 'Not signed in with Microsoft.'; } catch (e) { el.textContent = ''; } }
 function sp_token() { try { return localStorage.getItem(MS_SP_KEY) || ''; } catch (e) { return ''; } }
 /* ============================================================
    Direct email sending — Microsoft Graph sendMail or a Power Automate HTTP flow.
@@ -334,6 +337,13 @@ const MAIL_SEND_DEFAULT = { method: 'graph', flowUrl: '' };   // method: 'graph'
 const MAIL_SEND_KEY = (typeof LS_BASE !== 'undefined' ? LS_BASE : 'app') + '_mailsend';
 function mailSend_cfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(MAIL_SEND_KEY) || '{}'); } catch (e) {} return { method: c.method || MAIL_SEND_DEFAULT.method, flowUrl: (c.flowUrl !== undefined ? c.flowUrl : MAIL_SEND_DEFAULT.flowUrl) || '' }; }
 function mailSend_label() { const c = mailSend_cfg(); return c.method === 'flow' ? '🚀 Send now (Power Automate)' : c.method === 'graph' ? '🚀 Send now (Microsoft 365)' : '🚀 Send now (not configured)'; }
+/* e-mail of a person from his ORBIT user name / display name (users list), or the value itself when it is already an address */
+function orbEmailOf(name) { const v = String(name || '').trim(); if (!v) return ''; if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return v;
+  const L = (typeof users !== 'undefined' && users.list) || [], k = v.toLowerCase(), em = u => (u && u.email && /@/.test(u.email)) ? u.email : '';
+  let u = L.find(x => String(x.username || '').toLowerCase() === k || String(x.displayName || '').toLowerCase() === k); if (em(u)) return em(u);
+  u = L.find(x => { const a = String(x.username || '').toLowerCase(), b = String(x.displayName || '').toLowerCase(); return k.length > 2 && (a.startsWith(k) || b.startsWith(k) || k.startsWith(a + '.') || k.startsWith(a + ' ')); }); return em(u); }
+function orbMailJoin(...a) { const seen = new Set(), out = []; a.flat().join(';').split(/[;,\s]+/).forEach(x => { x = x.trim(); if (x && /@/.test(x) && !seen.has(x.toLowerCase())) { seen.add(x.toLowerCase()); out.push(x); } }); return out.join('; '); }
+function orbMailMinus(list, minus) { const M = new Set(String(minus || '').toLowerCase().split(/[;,\s]+/).filter(Boolean)); return String(list || '').split(/[;,\s]+/).filter(x => x && !M.has(x.toLowerCase())).join('; '); }
 function mailSend_list(t) { return String(t || '').split(/[;,\s]+/).map(x => x.trim()).filter(Boolean); }
 async function mailSend_graphToken() {
   const app = await ms_init(); let acct = app.getAllAccounts()[0];
@@ -346,20 +356,20 @@ async function mailSend_send(m) {   // m: { to, cc, subject, html, attachment:{f
   const c = mailSend_cfg(), to = mailSend_list(m.to), cc = mailSend_list(m.cc), bad = to.concat(cc).filter(x => !EMAIL_RX.test(x));
   if (!to.length) throw new Error('Enter at least one recipient in "To".');
   if (bad.length) throw new Error('Not a valid e-mail address: ' + bad.join(', '));
-  const ctype = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', att = m.attachment;
+  const ctype = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', att = m.attachment, more = (m.attachments || []).filter(x => x && x.dataB64), all = (att ? [{ fileName: att.fileName, dataB64: att.dataB64, contentType: ctype }] : []).concat(more.map(x => ({ fileName: x.fileName, dataB64: x.dataB64, contentType: x.contentType || 'application/octet-stream' }))), tot = all.reduce((a, x) => a + x.dataB64.length, 0);
   if (c.method === 'graph') {
     if (!ms_configured()) throw new Error('Microsoft sign-in is not set up (Settings → Microsoft sign-in). Use "Create Outlook draft" instead, or ask the admin.');
-    if (att && att.dataB64.length > 3300000) throw new Error('The Excel attachment is too large for Microsoft Graph (about 3 MB). Untick "Attach the full list" or use a filter.');
+    if (tot > 3300000) throw new Error(more.length ? 'The attachments are too large for Microsoft Graph (about 3 MB in total). Attach fewer photos.' : 'The Excel attachment is too large for Microsoft Graph (about 3 MB). Untick "Attach the full list" or use a filter.');
     const token = await mailSend_graphToken();
     const rcpt = a => a.map(x => ({ emailAddress: { address: x } }));
-    const body = { message: { subject: m.subject, body: { contentType: 'HTML', content: m.html }, toRecipients: rcpt(to), ccRecipients: rcpt(cc), attachments: att ? [{ '@odata.type': '#microsoft.graph.fileAttachment', name: att.fileName, contentType: ctype, contentBytes: att.dataB64 }] : [] }, saveToSentItems: true };
+    const body = { message: { subject: m.subject, body: { contentType: 'HTML', content: m.html }, toRecipients: rcpt(to), ccRecipients: rcpt(cc), attachments: all.map(x => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: x.fileName, contentType: x.contentType, contentBytes: x.dataB64 })) }, saveToSentItems: true };
     const r = await fetch('https://graph.microsoft.com/v1.0/me/sendMail', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) { let t = ''; try { t = (await r.json()).error.message; } catch (e) {} throw new Error(`Microsoft Graph said HTTP ${r.status}${t ? ': ' + t : ''}${r.status === 403 ? ' — Mail.Send permission is missing or not consented.' : ''}`); }
     return 'sent through your Microsoft 365 mailbox (a copy is in Sent Items)';
   }
   if (c.method === 'flow') {
     if (!/^https:\/\//i.test(c.flowUrl)) throw new Error('The Power Automate URL is not configured (Settings → Send email directly).');
-    const payload = JSON.stringify({ to: to.join(';'), cc: cc.join(';'), subject: m.subject, bodyHtml: m.html, sender: (currentUser && (currentUser.email || currentUser.username)) || '', attachments: att ? [{ name: att.fileName, contentType: ctype, contentBase64: att.dataB64 }] : [] });
+    const payload = JSON.stringify({ to: to.join(';'), cc: cc.join(';'), subject: m.subject, bodyHtml: m.html, sender: (currentUser && (currentUser.email || currentUser.username)) || '', attachments: all.map(x => ({ name: x.fileName, contentType: x.contentType, contentBase64: x.dataB64 })) });
     try {
       const r = await fetch(c.flowUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
       if (!r.ok) throw new Error(`The flow answered HTTP ${r.status}. Check the flow's run history.`);
@@ -462,6 +472,7 @@ async function loadUsers() {
     const raw = localStorage.getItem(LS_BASE + "_users");
     if (raw) users.list = JSON.parse(raw);
   } catch (e) { users.list = []; }
+  users.list.forEach(u => { if (u && u.fromSP && !u.builtin) { u.locationId = ''; u.whName = ''; } });   /* old browser copies of the SharePoint Location ID are dropped — it is read from LoginUserList again */
   { const b = users.list.find(x => String(x.username).toLowerCase() === BUILTIN_USER.username);
     if (b) { b.builtin = true; b.role = 'admin'; b.mustChangePassword = false; if (!b.salt || !b.hash) { b.salt = BUILTIN_USER.salt; b.hash = BUILTIN_USER.hash; } }
     else { users.list.unshift({ id: uid(), username: BUILTIN_USER.username, displayName: BUILTIN_USER.displayName, role: 'admin', salt: BUILTIN_USER.salt, hash: BUILTIN_USER.hash, builtin: true, mustChangePassword: false, allowedLists: [], editableLists: [], createdAt: Date.now(), lastLogin: null }); }
@@ -489,7 +500,8 @@ async function loadUsers() {
     $('firstRunHint').style.display = 'block';
   }
 }
-function saveUsers() { try { localStorage.setItem(LS_BASE + "_users", JSON.stringify(users.list)); } catch (e) {} }
+/* users that come from the SharePoint LoginUserList: their Location ID / warehouse name are NEVER kept in the browser — they are read from LoginUserList at every sign-in / refresh */
+function saveUsers() { try { localStorage.setItem(LS_BASE + "_users", JSON.stringify(users.list.map(u => u && u.fromSP && !u.builtin ? Object.assign({}, u, { locationId: '', whName: '' }) : u))); } catch (e) {} }
 function findUser(username) {
   const u = String(username || '').trim().toLowerCase();
   return users.list.find(x => x.username.toLowerCase() === u);

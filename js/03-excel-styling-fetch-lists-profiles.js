@@ -348,7 +348,14 @@ const VIEW_META = {
   otapp: { title: 'OT Approvals', sub: 'Review the overtime requests of the locations — approve or reject with remarks' },
   otr: { title: 'OT Approved vs Recovered', sub: 'Approved OT hours vs the hours given back as days off — by location, in-charge and staff' },
   fla: { title: 'Forklift Activity', sub: 'Start / end activities of the forklift operators — by unit, by operator, units × dates and idle units' },
+  tt: { title: 'Team Tasks', sub: 'Assign, monitor and update team tasks from the Power App — on-time delivery KPIs' },
+  opa: { title: 'Oasis Production Daily', sub: 'Daily analysis of the Oasis AUH Daily Report — efficiency, production, rejection, stoppages, trends and repeating issues' },
+  fle: { title: 'Forklift Energy', sub: 'Fuel, LPG and battery consumption of the forklifts — by forklift, by month, records and exceptions (FLO_LGV_Usage_tbl)' },
   flr: { title: 'Forklift Receiving', sub: 'Units received / parked in the mobile app — condition reported by the users and what changed since the previous inspection' },
+  rkst: { title: 'Rack Setup', sub: 'Create lanes, add / edit / delete racks of the warehouse locations (administrator)' },
+  whdu: { title: 'WHs Daily Data Update', sub: 'Which warehouses posted their daily data, on which day and for which sector' },
+  whtmp: { title: 'Temperature Daily Records', sub: 'Temperature and humidity readings, alarms and trends per warehouse' },
+  rklp: { title: 'Rack Labels Print', sub: 'Print the rack labels of a warehouse location — choose the location(s), review the racks, print' },
   rkc: { title: 'Rack Hits & Damages', sub: 'Rack inspections from the mobile app — racks × dates per location, shown on the 3D' },
   eqw: { title: 'Marketing Equipment Workshop', sub: 'Receive equipment from sales, estimate repair vs book value, assign technicians, track KPIs and asset history' },
   rmp: { title: 'RMPM Inventory Control', sub: 'Raw & packaging materials — GRN with QC, FEFO issue to production, alerts, bins, stock count' },
@@ -363,6 +370,7 @@ const VIEW_META = {
   roster: { title: 'Staff Roster', sub: 'Daily time-slot availability, weekly plan and SharePoint push' },
   mdp: { title: 'Milco Daily Planning', sub: 'DSO demand, good returns and SharePoint stock → picking lists per route' },
   fdplan: { title: 'F&D Plan', sub: 'Dispatch plan, picking lists, trailers, compliance and delivery notes' },
+  lgtrips: { title: 'Open Trips', sub: 'Started trips that are not closed yet — close or cancel them' },
   logplan: { title: 'Logistics Trip Planning', sub: 'Import the NE / SE plans or the daily template, add the required trips, review & amend, upload to SharePoint' },
   fdlog: { title: 'F&D Change Log', sub: 'Every SKU / quantity change made in a picking list — who, when, why' },
   'fdplan-upload': { title: 'F&D Picking Upload', sub: 'Upload the picking list of each trip / trailer to SharePoint' },
@@ -370,6 +378,7 @@ const VIEW_META = {
   dailyplan: { title: 'Daily Plan Dashboard', sub: 'Production & delivery requirement by SKU and location' },
   'dailyplan-upload': { title: 'Daily Plan Upload', sub: 'Upload the daily plan file · save to SharePoint' },
   planning: { title: 'Planning Dashboard', sub: 'Inventory, cover and sales analysis — UHT tracking sheet' },
+  demandplan: { title: 'Demand Plan vs Execution', sub: 'Import the daily demand files and compare them with the delivered trips and the picking — compliance and picking accuracy' },
   'planning-upload': { title: 'Planning Data Upload', sub: 'Upload the daily Planning Data file' },
   brkplan: { title: 'Smart Break Planner', sub: 'Plan staggered breaks for one attendance shift — by role, region, warehouse and store' },
   leaveplan: { title: 'Annual Leave Planner', sub: 'Suggest annual leave through the year without leaving a role short of staff — then write it to the roster or queue it for SharePoint' },
@@ -395,12 +404,76 @@ const VIEW_META = {
 };
 /* ---------- Refresh button for every section ---------- */
 function activeViewId() { const v = document.querySelector('.view.active'); return v ? v.id.replace(/^view-/, '') : ''; }
-function sectionToast(msg, type) {
+function sectionToast(msg, type, opt) {
+  /* warnings and errors → a clear alert in the middle of the screen (OK to close); other messages → the small notice at the bottom */
+  if ((type === 'warn' || type === 'error') && msg) return orbAlert(msg, type, opt);
   let t = document.querySelector('#sectionToast');
   if (!t) { t = document.createElement('div'); t.id = 'sectionToast'; t.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483100;padding:10px 14px;border-radius:8px;background:#1e293b;color:#fff;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:380px;'; document.body.appendChild(t); }
   t.textContent = msg; t.style.background = type === 'warn' ? '#b45309' : type === 'error' ? '#b91c1c' : '#166534'; t.style.display = 'block';
   clearTimeout(t._h); t._h = setTimeout(() => { t.style.display = 'none'; }, 4000);
 }
+/* centered alert: icon + title + message + OK. Several messages while it is open are listed in the same box. opt.focus = element to go to after OK */
+function orbAlert(msg, type, opt) {
+  opt = opt || {};
+  /* a "missing input" warning anywhere: outline the empty required fields near the button just pressed, name them, go to the first on OK */
+  if (type === 'warn' && !opt.focus && !opt.noScan && ORB_MISS_RE.test(String(msg))) { try { const r = orbScanMissing(msg); if (r.els.length) { r.els.forEach(el => el.classList.add('fld-bad')); opt = Object.assign({}, opt, { focus: r.els[0], title: opt.title || 'Missing information' }); const nm = r.names.filter(n => !String(msg).toLowerCase().includes(n.toLowerCase().replace(/ \(row \d+\)$/, ''))); if (nm.length) msg = String(msg).replace(/\s*$/, '') + '\n\nComplete the field(s) marked in red:\n• ' + nm.slice(0, 10).join('\n• ') + (nm.length > 10 ? '\n• … ' + (nm.length - 10) + ' more' : ''); } } catch (e) {} } const err = type === 'error', esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  if (!document.querySelector('#orbAlertCss')) { const c = document.createElement('style'); c.id = 'orbAlertCss'; c.textContent = `
+#orbAlert{position:fixed;inset:0;z-index:2147483200;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;animation:oaIn .12s ease-out}
+#orbAlert .oa-c{background:var(--card-bg,#fff);color:var(--text,#0f172a);border-radius:16px;width:min(460px,100%);box-shadow:0 30px 70px -20px rgba(15,23,42,.6);overflow:hidden;border-top:5px solid #d97706}
+#orbAlert.err .oa-c{border-top-color:#dc2626}#orbAlert .oa-h{display:flex;gap:14px;align-items:flex-start;padding:20px 22px 8px}#orbAlert .oa-i{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fef3c7}
+#orbAlert.err .oa-i{background:#fee2e2}#orbAlert .oa-t{font-size:17px;font-weight:700;margin:2px 0 6px}#orbAlert .oa-m{font-size:14px;line-height:1.5;color:var(--gray-700,#334155);white-space:pre-line;word-break:break-word}
+#orbAlert .oa-m ul{margin:6px 0 0;padding-left:18px}#orbAlert .oa-c.oa-wide{width:min(620px,100%)}#orbAlert .oa-hint{font-size:12.5px;color:var(--gray-600,#64748b);margin-bottom:4px}#orbAlert .oa-list{max-height:52vh;overflow:auto;padding-right:6px}#orbAlert .oa-list>li{margin:6px 0}#orbAlert ul.oa-sub{margin:2px 0 0;padding-left:18px;list-style:disc}#orbAlert ul.oa-sub li{margin:1px 0}#orbAlert .oa-m li{margin:2px 0}#orbAlert .oa-f{display:flex;justify-content:flex-end;padding:12px 22px 18px}#orbAlert .oa-f button{min-width:110px}
+@keyframes oaIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.fld-bad,.fld-bad:focus{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.18)!important;background:#fff5f5!important}`; document.head.appendChild(c); }
+  let d = document.querySelector('#orbAlert');
+  if (d && d._issues && !opt.list && Date.now() - d._at < 2500) return;   /* the detailed list is already open — skip the short summary that follows it */
+  if (d && opt.list) { try { d._kill && d._kill(); } catch (e) {} d.remove(); d = null; }
+  if (d) { const L = d._msgs; if (msg && !L.includes(msg)) { L.push(msg); if (L.length > 6) L.shift(); } if (err) d.classList.add('err'); if (opt.focus) d._focus = opt.focus; draw(); return; }
+  d = document.createElement('div'); d.id = 'orbAlert'; d.dataset.nohc = '1'; d._msgs = msg ? [msg] : []; d._list = opt.list || null; d._issues = !!opt.list; d._at = Date.now(); d._title = opt.title || ''; d._focus = opt.focus || null; if (err) d.classList.add('err'); d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true');
+  const prev = document.activeElement;
+  function draw() { const L = d._msgs, e = d.classList.contains('err'), LI = d._list;
+    const li = x => { x = String(x); const k = x.indexOf(': '), h = k > 0 && k < 40 ? x.slice(0, k) : '', b = h ? x.slice(k + 2) : x, parts = b.split(/; |, (?=[A-Z])/); return '<li>' + (h ? '<b>' + esc(h) + '</b>' + (parts.length > 1 ? '' : ': ') : '') + (parts.length > 1 ? '<ul class="oa-sub">' + parts.map(y => '<li>' + esc(y) + '</li>').join('') + '</ul>' : esc(b)) + '</li>'; };
+    const body = (LI ? '<div class="oa-hint">Fix the items below — the fields are outlined in red.</div><ul class="oa-list">' + LI.map(li).join('') + '</ul>' : '') + (L.length > 1 ? '<ul>' + L.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>' : L.length ? (LI ? '<div style="margin-top:8px">' + esc(L[0]) + '</div>' : esc(L[0])) : '');
+    d.innerHTML = `<div class="oa-c${LI ? ' oa-wide' : ''}"><div class="oa-h"><div class="oa-i">${e ? '⛔' : '⚠️'}</div><div style="flex:1;min-width:0"><div class="oa-t">${esc(d._title || opt.title || (e ? 'Something went wrong' : 'Please check'))}</div><div class="oa-m">${body}</div></div></div><div class="oa-f"><button type="button" class="${e ? 'danger' : ''}" data-oa="ok">${LI ? 'OK, I will fix them' : 'OK'}</button></div></div>`;
+    const b = d.querySelector('[data-oa="ok"]'); setTimeout(() => { try { b.focus(); } catch (x) {} }, 0); }
+  const close = () => { d.remove(); document.removeEventListener('keydown', key, true); let f = d._focus; if (!f) { const V = document.querySelector('.view.active') || document; f = [...V.querySelectorAll('input,select,textarea')].find(x => x.offsetParent && [...x.classList].some(c => /(^|-)bad$/.test(c))) || null; } try { if (f && f.focus) { f.scrollIntoView({ block: 'center', behavior: 'smooth' }); f.focus(); } else if (prev && prev.focus) prev.focus(); } catch (x) {} };
+  const key = e => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(); } };
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-oa="ok"]')) close(); });
+  d._kill = () => document.removeEventListener('keydown', key, true); document.addEventListener('keydown', key, true); draw(); document.body.appendChild(d);
+}
+/* ---------- missing required fields: forms (label ending with * / required) and entry tables (column heading ending with *) ---------- */
+const ORB_MISS_RE = /fill|required|missing|mandatory|enter |select |choose|pick |complete|empty|blank|is needed|are needed|set the|type the|give the|no (sku|item|batch|date|qty|quantity|route|driver)/i;
+let orbLastBtn = null; document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('button,[role="button"],input[type="button"],input[type="submit"],a'); if (b) orbLastBtn = { el: b, t: Date.now() }; }, true);
+function orbScanMissing(msg) {
+  const CTL = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="file"]),select,textarea';
+  const vis = el => !!(el && el.offsetParent !== null && !el.disabled && !el.readOnly && !el.closest('[aria-hidden="true"]'));
+  const empty = el => String(el.value == null ? '' : el.value).trim() === '';
+  const star = t => /\*\s*$/.test(String(t || '').replace(/\s+/g, ' ').trim());
+  const clean = t => String(t || '').replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim();
+  function reqIn(scope) { const out = [];
+    scope.querySelectorAll(CTL).forEach(el => { if ((el.required || el.getAttribute('aria-required') === 'true') && !el.closest('table')) out.push({ el, name: clean((el.labels && el.labels[0] && el.labels[0].textContent) || el.placeholder || el.name || 'Required field') }); });
+    scope.querySelectorAll('label').forEach(l => { if (!star(l.textContent) || l.closest('table')) return; let el = l.control || l.querySelector(CTL); if (!el) { const p = l.parentElement; if (p && p.querySelectorAll('label').length === 1) el = p.querySelector(CTL); } if (!el && l.nextElementSibling && l.nextElementSibling.matches && l.nextElementSibling.matches(CTL)) el = l.nextElementSibling; if (el && !out.some(x => x.el === el)) out.push({ el, name: clean(l.textContent) }); });
+    scope.querySelectorAll('table').forEach(t => { const hr = t.tHead && t.tHead.rows[t.tHead.rows.length - 1]; if (!hr) return; const cols = [...hr.cells].map((c, i) => star(c.textContent) ? { i, name: clean(c.textContent) } : null).filter(Boolean); if (!cols.length) return;
+      [...(t.tBodies[0] ? t.tBodies[0].rows : [])].forEach((tr, ri) => { if (tr.cells.length !== hr.cells.length) return; const cs = cols.map(c => ({ c, el: tr.cells[c.i] && tr.cells[c.i].querySelector(CTL) })).filter(x => x.el && vis(x.el)); if (!cs.length || !cs.some(x => !empty(x.el))) return;   /* only rows the user started */
+        cs.forEach(x => out.push({ el: x.el, name: x.c.name + ' (row ' + (ri + 1) + ')' })); }); });
+    return out.filter(x => vis(x.el)); }
+  const view = document.querySelector('.view.active') || document.body; let scope = null;
+  const modal = [...document.body.children].filter(d => d.id !== 'orbAlert' && d.tagName === 'DIV' && d.querySelector(CTL) && getComputedStyle(d).position === 'fixed' && getComputedStyle(d).display !== 'none' && d.getBoundingClientRect().width > 300).pop();
+  const start = orbLastBtn && Date.now() - orbLastBtn.t < 4000 && document.contains(orbLastBtn.el) ? orbLastBtn.el : null;
+  if (start) { for (let p = start.parentElement; p && p !== document.body; p = p.parentElement) { if (reqIn(p).some(x => empty(x.el))) { scope = p; break; } if (p.classList && p.classList.contains('view')) break; } }
+  if (!scope && modal && reqIn(modal).some(x => empty(x.el))) scope = modal;
+  if (!scope) scope = start ? null : view; if (!scope) return { els: [], names: [] };
+  const miss = reqIn(scope).filter(x => empty(x.el)), seen = new Set(), names = [];
+  /* fields named in the message ("Date and reference are required") even without a * in their label */
+  const m = String(msg || '').toLowerCase(); if (m) { const sc = scope.classList && scope.classList.contains('view') ? scope : (scope.closest('.view') || scope); sc.querySelectorAll('label').forEach(l => { if (l.closest('table')) return; const n = clean(l.textContent), k0 = n.toLowerCase(), w1 = (k0.match(/^[a-z]{4,}/) || [''])[0], k = new RegExp('\\b' + k0.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '\\b').test(m) ? k0 : w1 && !/^(from|with|this|that|your|date)$/.test(w1) && new RegExp('\\b' + w1 + '\\b').test(m) ? w1 : (/^date\b/.test(k0) && /\bdate\b/.test(m) ? 'date' : ''); if (!k || !new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '\\b').test(m)) return; let el = l.control || l.querySelector(CTL); if (!el) { const p = l.parentElement; if (p && p.querySelectorAll('label').length === 1) el = p.querySelector(CTL); } if (el && vis(el) && empty(el) && !miss.some(x => x.el === el)) miss.unshift({ el, name: n }); }); }
+  miss.forEach(x => { if (!seen.has(x.name)) { seen.add(x.name); names.push(x.name); } });
+  return { els: miss.map(x => x.el), names };
+}
+/* window.alert → the same centered alert */
+try { const _al = window.alert; window.alert = function (m) { try { return orbAlert(String(m == null ? '' : m), /error|fail|could not|not saved|✘|⛔/i.test(String(m)) ? 'error' : 'warn'); } catch (e) { return _al.call(window, m); } }; } catch (e) {}
+/* a field outlined by .fld-bad loses the outline as soon as the user fills it */
+document.addEventListener('input', e => { const t = e.target; if (t && t.classList && t.classList.contains('fld-bad') && String(t.value || '').trim()) t.classList.remove('fld-bad'); }, true);
+document.addEventListener('change', e => { const t = e.target; if (t && t.classList && t.classList.contains('fld-bad') && String(t.value || '').trim()) t.classList.remove('fld-bad'); }, true);
 const REFRESH_VIEWS = new Set(['planning', 'dailyplan', 'uploader', 'warehouse', 'dailytracker', 'incupload', 'exporter', 'emailer', 'editor', 'scheduler', 'scheduler-upload']);
 async function refreshSection(view) {
   if (view === 'planning') { plOpen.synced = false; plOpen(); sectionToast('🔄 Refreshing planning snapshots…', 'ok'); return; }

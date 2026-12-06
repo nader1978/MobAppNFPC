@@ -1,3 +1,7 @@
+/* ORBIT 594 — attendance reports are limited to a 31-day period (keeps the data inside the browser's 5 MB storage limit and the reports fast) */
+window.RNG31 = (function () { const MAX = 30, ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v || ''), add = (v, n) => { const d = new Date(v + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }, diff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+  return { MAX: MAX + 1, add, /* changed = 'from' | 'to' : the other end moves; true when something was adjusted */ fix(f, changed) { if (!f || !ok(f.from) || !ok(f.to)) return false; if (f.to < f.from) { if (changed === 'from') f.to = f.from; else f.from = f.to; return true; } if (diff(f.from, f.to) <= MAX) return false; if (changed === 'from') f.to = add(f.from, MAX); else f.from = add(f.to, -MAX); try { sectionToast('Reports are limited to 31 days — the other date was adjusted.', 'warn'); } catch (e) { } return true; },
+    /* first / last date of the data → default period = the last 31 days */ dflt(first, last) { if (!ok(last)) return [first || '', last || '']; const lo = add(last, -MAX); return [first && first > lo ? first : lo, last]; } }; })();
 /* ============================================================
    FILTER FIELDS — add / remove the filter dropdowns of any filter bar (⚙ Filter fields), remembered in this browser
    ============================================================ */
@@ -101,6 +105,10 @@ function ffScan() {
     '.mdl-min>[data-mdl] .mdl-chip{display:block}',
     '.mdl-ovfull{padding:0 !important}',
     '[data-mdl].mdl-full{width:100vw !important;max-width:100vw !important;height:100vh !important;max-height:100vh !important;border-radius:0 !important;transform:none !important}',
+    /* maximised inside a confined overlay (dock reports): fill that area, not the whole viewport, and keep the title bar + buttons in view */
+    'body .dk-in.mdl-ovfull{padding:0 !important;align-items:stretch !important;justify-content:stretch !important}',
+    '.mdl-box.mdl-full{border-width:0 !important;border-radius:0 !important}',
+    '.dk-in>[data-mdl].mdl-full,.dk-in>.mdl-box.mdl-full{width:100% !important;max-width:100% !important;height:100% !important;max-height:100% !important;min-width:0 !important;resize:none !important;margin:0 !important}',
     '[data-mdl] [data-mdl-hid]{display:none !important}',
     '.mdl-bar{position:relative;padding-right:150px !important}',
     '.mdl-bar>.mdl-ctl{position:absolute;right:6px;top:10px;margin:0;order:0;align-self:auto}',
@@ -116,7 +124,7 @@ function ffScan() {
     '[data-mdl].mdl-min2>:first-child>:first-child{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
   ].join('\n');
   document.head.appendChild(st);
-  const SKIP = '#teBackdrop,.m-backdrop,#lulLock,.lul-lock,#opBack,#opAsk,#mbAdm,#mob,#wxModal,#wxTBox,#rvBox,#dcBox,#wmbBack,#wbBack,#wmvRkBox,#wmvMapBox';
+  const SKIP = '#teBackdrop,.m-backdrop,#lulLock,.lul-lock,#opBack,#opAsk,#mbAdm,#mob,#wxModal,#wxTBox,#rvBox,#dcBox,#wmbBack,#wbBack,#wmvRkBox,#wmvMapBox,#woBig,#orbAlert,#rcvImpBox,#mwuCiBox,#limView,#inspPop,#pjDec,#usrSpDlg,#wmvFix,#pjHo,#sdbDrill,#tbmPanel,#sdbMail,#sdbRec,#ttModal,#updDlg,#wnOv,#wnTour';
   const WINSEL = '#tblExpandOverlay,#roSmGridModal,#roLvGridModal';
   const HEAD = '.tm-head,.card-header,.modal-header';
   const alpha = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 0; const p = m[1].split(','); return p.length > 3 ? parseFloat(p[3]) : 1; };
@@ -178,6 +186,15 @@ function ffScan() {
     const cb = closeBtn(box); if (cb && !cb.closest('.mdl-ctl')) cb.setAttribute('data-mdl-hid', '1');
     const mb = box.querySelector('[data-x=max]'); if (mb) mb.setAttribute('data-mdl-hid', '1');
   }
+  /* windows take the colour of the page they were opened from: the visible dashboard (data-dv) sets --dv1/--dv2, otherwise the app theme stays */
+  function dvAcc(ov) {
+    let host = null; const all = document.querySelectorAll('[data-dv]');
+    for (let i = all.length - 1; i >= 0; i--) { const e = all[i]; if (!e.closest('#tblExpandOverlay') && e.getClientRects().length && e.getBoundingClientRect().width > 200) { host = e; break; } }
+    if (!host) { if (ov.style.getPropertyValue('--acc-grad')) { ov.style.removeProperty('--acc-grad'); ov.style.removeProperty('--acc-1'); } return; }
+    const c = getComputedStyle(host), a1 = c.getPropertyValue('--dv1').trim(), a2 = c.getPropertyValue('--dv2').trim(); if (!a1 || !a2) return;
+    const g = 'linear-gradient(120deg,' + a1 + ',' + a2 + ')'; if (ov.style.getPropertyValue('--acc-grad') !== g) { ov.style.setProperty('--acc-grad', g); ov.style.setProperty('--acc-1', a1); ov.style.setProperty('--acc-2', a2); ov.style.setProperty('--acc-3', a2); }
+  }
+  window.dvAcc = dvAcc;
   function scanOne(ov, vw, vh, st) {
     const cs = getComputedStyle(ov);
     if (cs.position !== 'fixed') return;
@@ -186,6 +203,7 @@ function ffScan() {
       if (ov._mdl || ov._mdlFull || ov.classList.contains('mdl-min') || ov.classList.contains('mdl-min2') || ov.classList.contains('mdl-win')) { ov._mdl = null; ov._mdlFull = false; ov.classList.remove('mdl-min', 'mdl-min2', 'mdl-win', 'mdl-ovfull'); ov.style.transform = ''; ov.querySelectorAll(':scope > [data-mdl]').forEach(b => { b.style.transform = ''; b.classList.remove('mdl-full'); }); if (ov.id === 'tblExpandOverlay') { /* its own observer manages the backdrop */ } }
       return;
     }
+    try { dvAcc(ov); } catch (e) { }
     if (win) {
       ov.dataset.mdl = '1';
       const f = ov.id === 'tblExpandOverlay' ? !ov.classList.contains('te-win') : !ov.classList.contains('mdl-win');
@@ -194,13 +212,13 @@ function ffScan() {
     }
     const min = ov.classList.contains('mdl-min');
     const r = ov.getBoundingClientRect();
-    if (!min && (r.width < vw * .9 || r.height < vh * .9 || alpha(cs.backgroundColor) >= .9) && !ov.querySelector(':scope > [data-mdl]')) return;
+    if (!min && !ov.classList.contains('dk-in') && (r.width < vw * .9 || r.height < vh * .9 || alpha(cs.backgroundColor) >= .9) && !ov.querySelector(':scope > [data-mdl]')) return;
     const box = Array.from(ov.children).find(c => c instanceof HTMLElement && getComputedStyle(c).display !== 'none' && (c.hasAttribute('data-mdl') || (c.offsetWidth > 120 && c.offsetHeight > 80 && getComputedStyle(c).position !== 'fixed')));
     if (!box) return;
     box.dataset.mdl = '1';
     if (ov._mdlFull) apply(ov, box);
     const full = box.classList.contains('mdl-full') || (!min && box.offsetWidth >= vw - 6 && box.offsetHeight >= vh - 6);
-    box.classList.toggle('mdl-box', !full && !min);
+    box.classList.toggle('mdl-box', !min);   /* stays when maximised so the coloured title bar + ⎯ ▢ ✕ keep their styling */
     if (!full && !min && ov._mdl && box.style.transform === '') box.style.transform = 'translate(' + ov._mdl.x + 'px,' + ov._mdl.y + 'px)';
     if (full) box.style.transform = '';
     addCtl(ov, box, full, false);
@@ -221,7 +239,7 @@ function ffScan() {
     if (e.button || innerWidth < 820) return;
     const box = e.target.closest && e.target.closest('[data-mdl]'); if (!box) return;
     const winMode = box.classList.contains('mdl-win');
-    if (!winMode && !box.classList.contains('mdl-box')) return;
+    if (!winMode && (!box.classList.contains('mdl-box') || box.classList.contains('mdl-full'))) return;
     if (e.target.closest('button,input,select,textarea,a,label,[contenteditable],summary,.combo,.mcombo')) return;
     const rb = box.getBoundingClientRect(), inHead = e.target.closest('.tm-head,.card-header,.modal-header,[data-drag],.mdl-bar') || (e.clientY - rb.top <= 60);
     if (!inHead) return;
@@ -348,7 +366,7 @@ function mgInit() {
   q('#mgCopyDef').addEventListener('click', async () => { if (!mgSetupOk()) return; const t = 'const MG_DEFAULT = ' + JSON.stringify({ list: mg.cfg.list, map: mg.cfg.map, opt: mg.cfg.opt }) + ';'; try { await navigator.clipboard.writeText(t); q('#mgLoadStatus').textContent = '✔ Copied — paste it over the MG_DEFAULT line in the HTML file; everyone then uses these lists.'; } catch (e) { prompt('Copy this line:', t); } });
   q('#mgLoadBtn').addEventListener('click', () => mgLoad(false)); q('#mgRefresh').addEventListener('click', () => mgLoad(false));
   const opt = () => { const o = mg.cfg.opt; o.out = q('#mgIncOut').checked; o.inb = q('#mgIncIn').checked; o.ret = q('#mgIncRet').checked; o.hrs = q('#mgHrsBasis').value; o.otFmt = q('#mgOtFmt').value; o.tAgg = q('#mgTAgg').value; mgSaveCfg(); mgDefsRender(); }; ['#mgIncOut', '#mgIncIn', '#mgIncRet', '#mgHrsBasis', '#mgOtFmt', '#mgTAgg'].forEach(s => q(s).addEventListener('change', opt));
-  q('#mgFrom').addEventListener('change', e => { mg.f.from = e.target.value; mgPrune(); mgFilterUi(); mgRenderReport(); }); q('#mgTo').addEventListener('change', e => { mg.f.to = e.target.value; mgPrune(); mgFilterUi(); mgRenderReport(); }); q('#mgBy').addEventListener('change', e => { mg.cfg.by = e.target.value; mgSaveCfg(); mgRenderReport(); });
+  q('#mgFrom').addEventListener('change', e => { mg.f.from = e.target.value; if (RNG31.fix(mg.f, 'from')) q('#mgTo').value = mg.f.to; mgPrune(); mgFilterUi(); mgRenderReport(); }); q('#mgTo').addEventListener('change', e => { mg.f.to = e.target.value; if (RNG31.fix(mg.f, 'to')) q('#mgFrom').value = mg.f.from; mgPrune(); mgFilterUi(); mgRenderReport(); }); q('#mgBy').addEventListener('change', e => { mg.cfg.by = e.target.value; mgSaveCfg(); mgRenderReport(); });
   document.querySelectorAll('#view-mgt [data-q]').forEach(b => b.addEventListener('click', () => mgQuick(b.dataset.q)));
   q('#mgExcel').addEventListener('click', () => { const d = mgTableData(); if (!d.rows.length) { sectionToast('Nothing to export.', 'warn'); return; } const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([d.headers, ...d.rows, ...(d.totals ? [d.totals] : [])]), d.sheet); XLSX.writeFile(wb, `Mngt_Daily_Report_${new Date().toISOString().slice(0, 10)}.xlsx`); addActivity('export', 'Management daily report Excel'); });
   q('#mgPrint').addEventListener('click', () => { const d = mgTableData(); if (!d.rows.length) { sectionToast('Nothing to print.', 'warn'); return; } w_printTable(d.title, d.note, d.headers, d.rows, d.totals || undefined); });
@@ -422,11 +440,13 @@ function mwMapRender(w) {
   MW_FIELDS[w].forEach(f => { const tr = document.createElement('tr'); tr.innerHTML = `<td><strong>${plEsc(f.label)}</strong>${f.req ? ' <span style="color:#c0392b">*</span>' : ''}</td><td class="combo-cell"></td>`; tr.querySelector('.combo-cell').appendChild(buildCombo(mw.cfg.map[w][f.key] || SKIP_VALUE, cols, nv => { mw.cfg.map[w][f.key] = nv; mwSaveCfg(); })); host.appendChild(tr); });
 }
 /* ---------- loading ---------- */
-async function mwReadList(w, say) {
+async function mwReadList(w, say, since) {
   const token = getGlobalAccessToken(), siteUrl = getGlobalSiteUrl(), name = mw.cfg.list[w]; if (!name) return null;
   if (!isListVisible(name)) throw new Error(`No permission to access "${name}"`);
-  say(`Reading "${name}"…`); const a = await resolveIds(siteUrl, name, token);
-  return await fetchAllItems(a.siteId, a.listId, token, n => say(`"${name}": ${plF(n)} rows…`));
+  say(`Reading "${name}"…`); const a = await resolveIds(siteUrl, name, token), prog = n => say(`"${name}": ${plF(n)} rows…`);
+  if (w === 'daily' && since && mw.cfg.map.daily.date && mw.cfg.map.daily.date !== SKIP_VALUE) { const r = await fetchWindowItems(a.siteId, a.listId, token, mw.cfg.map.daily.date, since, prog); mw.winFrom = r.win; return r.items; }
+  if (w === 'daily') mw.winFrom = '';
+  return await fetchAllItems(a.siteId, a.listId, token, prog);
 }
 async function mwLoad(silent) {
   const st = PLQ('#mwLoadStatus'), say = (t, c) => { st.className = 'text-sm'; st.textContent = t; st.style.color = c === 'e' ? '#c0392b' : ''; }, prog = PLQ('#mwProg'), token = getGlobalAccessToken(), siteUrl = getGlobalSiteUrl();
@@ -440,12 +460,14 @@ async function mwLoad(silent) {
   prog.style.display = 'inline-block'; prog.removeAttribute('value'); PLQ('#mwLoadBtn').disabled = true;
   try {
     const g = (w, k) => { const c = mw.cfg.map[w][k]; return c && c !== SKIP_VALUE ? c : null; };
-    const dItems = await mwReadList('daily', say), M = mw.cfg.map.daily, gd = k => g('daily', k); let bad = 0; const rows = [];
+    const d0 = new Date(); d0.setDate(d0.getDate() - 92); const dYmd = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'), since = mw.reqFrom && mw.reqFrom < dYmd(d0) ? mw.reqFrom : dYmd(d0); mw.reqFrom = ''; mw.busyW = true;
+    const pW = mw.cfg.list.whs ? mwReadList('whs', say) : null, pT = mw.cfg.list.trgt ? mwReadList('trgt', say) : null; if (pW) pW.catch(() => {}); if (pT) pT.catch(() => {});
+    const dItems = await mwReadList('daily', say, since), M = mw.cfg.map.daily, gd = k => g('daily', k); let bad = 0; const rows = [];
     dItems.forEach(it => { const f = it.fields || {}, date = mdpDate(f[gd('date')] instanceof Object ? '' : f[gd('date')]); if (!date) { bad++; return; }
-      rows.push({ date, wh: mwS(f[gd('wh')]), area: gd('area') ? mwS(f[gd('area')]) : '', region: gd('region') ? mwS(f[gd('region')]) : '', out: gd('out') ? mwN(f[gd('out')]) : 0, inb: gd('inb') ? mwN(f[gd('inb')]) : 0, ret: gd('ret') ? mwN(f[gd('ret')]) : 0, orders: gd('orders') ? mwN(f[gd('orders')]) : 0, nh: gd('nh') ? mwN(f[gd('nh')]) : 0, not: gd('not') ? mwN(f[gd('not')]) : 0, wo: gd('wo') ? mwN(f[gd('wo')]) : 0, po: gd('po') ? mwN(f[gd('po')]) : 0, vol: gd('vol') ? mwN(f[gd('vol')]) : 0, whid: gd('whid') ? mwS(f[gd('whid')]).replace(/\.0+$/, '') : '' }); });
+      rows.push({ date, wh: mwS(f[gd('wh')]), area: gd('area') ? mwS(f[gd('area')]) : '', region: gd('region') ? mwS(f[gd('region')]) : '', out: gd('out') ? mwN(f[gd('out')]) : 0, inb: gd('inb') ? mwN(f[gd('inb')]) : 0, ret: gd('ret') ? mwN(f[gd('ret')]) : 0, orders: gd('orders') ? mwN(f[gd('orders')]) : 0, nh: gd('nh') ? mwN(f[gd('nh')]) : 0, not: gd('not') ? mwN(f[gd('not')]) : 0, wo: gd('wo') ? mwN(f[gd('wo')]) : 0, po: gd('po') ? mwN(f[gd('po')]) : 0, vol: gd('vol') ? mwN(f[gd('vol')]) : 0, whid: gd('whid') ? mwS(f[gd('whid')]).replace(/\.0+$/, '') : '', cr: it.createdDateTime || f.Created || '', by: (it.createdBy && it.createdBy.user && it.createdBy.user.displayName) || '' }); });
     rows.forEach(r => { r.ot = r.not + r.wo + r.po; r.hrs = r.nh + r.ot; }); mw.rows = rows; mw.whs = []; mw.trg = [];
-    if (mw.cfg.list.whs) { const items = await mwReadList('whs', say); items.forEach(it => { const f = it.fields || {}, wh = mwS(f[g('whs', 'wh')]); if (wh) mw.whs.push({ wh, bud: mwN(f[g('whs', 'bud')]), act: mwN(f[g('whs', 'act')]), cap: g('whs', 'cap') ? mwNull(f[g('whs', 'cap')]) : null }); }); }
-    if (mw.cfg.list.trgt) { const items = await mwReadList('trgt', say); items.forEach(it => { const f = it.fields || {}, o = { area: mwS(f[g('trgt', 'area')]), region: mwS(f[g('trgt', 'region')]), code: mwS(f[g('trgt', 'code')]), prod: g('trgt', 'prod') ? mwNull(f[g('trgt', 'prod')]) : null, tot: g('trgt', 'tot') ? mwNull(f[g('trgt', 'tot')]) : null }; if (o.prod != null || o.tot != null) mw.trg.push(o); }); }
+    if (mw.cfg.list.whs) { const items = await pW; items.forEach(it => { const f = it.fields || {}, wh = mwS(f[g('whs', 'wh')]); if (wh) mw.whs.push({ wh, bud: mwN(f[g('whs', 'bud')]), act: mwN(f[g('whs', 'act')]), cap: g('whs', 'cap') ? mwNull(f[g('whs', 'cap')]) : null }); }); }
+    if (mw.cfg.list.trgt) { const items = await pT; items.forEach(it => { const f = it.fields || {}, o = { area: mwS(f[g('trgt', 'area')]), region: mwS(f[g('trgt', 'region')]), code: mwS(f[g('trgt', 'code')]), prod: g('trgt', 'prod') ? mwNull(f[g('trgt', 'prod')]) : null, tot: g('trgt', 'tot') ? mwNull(f[g('trgt', 'tot')]) : null }; if (o.prod != null || o.tot != null) mw.trg.push(o); }); }
     mw.util = []; mw.utilErr = mw.utilErr0 || ''; mw.utilErr0 = ''; if (mw.cfg.list.util && !mw.utilErr) { if (!mwMapOk('util')) mw.utilErr = 'map WHs_ID and the date of “' + mw.cfg.list.util + '”'; else try { mw.util = mwUtilRows(await mwReadList('util', say)); } catch (e) { mw.utilErr = e.message; } }
     mw.sp = { rows, whs: mw.whs, trg: mw.trg };
     mw.loaded = Date.now(); mw.f.area = []; mw.f.region = []; mw.f.wh = []; document.querySelector('#mwFHost').dataset.sig = '';
@@ -453,7 +475,7 @@ async function mwLoad(silent) {
     say(`✅ ${plF(rows.length)} daily rows (${ds[0] || '—'} → ${ds[ds.length - 1] || '—'})${mw.cfg.list.whs ? ` · ${plF(mw.whs.length)} headcount rows` : ''}${mw.cfg.list.trgt ? ` · ${plF(mw.trg.length)} target rows` : ''}${mw.cfg.list.util ? (mw.utilErr ? ` · ⚠ utilization: ${mw.utilErr}` : ` · ${plF(mw.util.length)} utilization rows`) : ''}${bad ? ` · ${bad} rows without a valid date skipped` : ''}`);
     addActivity('download', `Management daily report loaded from "${mw.cfg.list.daily}"`);
     if (rows.length) { mw.tab = 'rep'; } mwRefresh();
-  } catch (e) { say('✘ ' + e.message, 'e'); } finally { prog.style.display = 'none'; PLQ('#mwLoadBtn').disabled = false; }
+  } catch (e) { say('✘ ' + e.message, 'e'); } finally { mw.busyW = false; prog.style.display = 'none'; PLQ('#mwLoadBtn').disabled = false; }
 }
 /* ---------- calculations ---------- */
 function mwView() { const f = mw.f; return mw.rows.filter(r => (!f.from || r.date >= f.from) && (!f.to || r.date <= f.to) && (!f.area.length || f.area.includes(r.area)) && (!f.region.length || f.region.includes(r.region)) && (!f.wh.length || f.wh.includes(r.wh))); }
@@ -478,7 +500,7 @@ function mwTargets() {
 function mwWhsMap() { const m = new Map(); mw.whs.forEach(h => { const o = m.get(h.wh) || { bud: 0, act: 0 }; o.bud += h.bud; o.act += h.act; m.set(h.wh, o); }); return m; }
 function mwAgg(rows, T, WM, lvl) {
   const o = mw.cfg.opt, s = { n: rows.length, out: 0, inb: 0, ret: 0, orders: 0, hrs: 0, ot: 0, volc: 0, latest: '' }, whSet = new Map();
-  rows.forEach(r => { s.out += r.out; s.inb += r.inb; s.ret += r.ret; s.orders += r.orders; s.hrs += r.hrs; s.ot += r.ot; s.volc += r.vol; if (r.date > s.latest) s.latest = r.date; if (!whSet.has(r.wh)) whSet.set(r.wh, r); });
+  rows.forEach(r => { s.out += r.out; s.inb += r.inb; s.ret += r.ret; s.orders += r.orders; s.hrs += r.hrs; s.ot += r.ot; s.volc += r.vol; if (r.date > s.latest) s.latest = r.date; if (r.cr && (!s.entered || r.cr > s.entered.cr)) s.entered = r; if (!whSet.has(r.wh)) whSet.set(r.wh, r); });
   const hasVol = mw.cfg.map.daily.vol && mw.cfg.map.daily.vol !== SKIP_VALUE;
   s.vol = hasVol ? s.volc : (o.out ? s.out : 0) + (o.inb ? s.inb : 0) + (o.ret ? s.ret : 0);
   const hb = o.hrs === 'all' ? s.hrs + s.ot : s.hrs; s.prod = hb > 0 && !(mw.cfg.src === 'att' && !s.vol) ? s.vol / hb : null; s.otPct = s.hrs > 0 ? s.ot / s.hrs * 100 : null;
@@ -492,3 +514,20 @@ function mwGroups(rows, T, WM) { const g = new Map(), kf = MW_BY[mw.cfg.by] || M
   L.forEach(x => { const lv = by === 'area' ? { area: d(x, 'area') } : by === 'wh' ? { area: d(x, 'area'), region: d(x, 'region'), wh: d(x, 'wh') } : (by === 'areareg' || by === 'region') ? { area: d(x, 'area'), region: d(x, 'region') } : { area: mw.f.area, region: mw.f.region, wh: mw.f.wh }; x.a = mwAgg(x.rows, T, WM, lv); }); return L; }
 const mwFilterText = () => { const f = mw.f, p = []; if (f.from || f.to) p.push(`${f.from || '…'} → ${f.to || '…'}`); if (f.area.length) p.push('Area: ' + f.area.join(', ')); if (f.region.length) p.push('Region: ' + f.region.join(', ')); if (f.wh.length) p.push('WHs: ' + f.wh.join(', ')); return p.join(' · ') || 'All data'; };
 
+
+/* ---------- windows no longer vanish after resizing / dragging / selecting text ----------
+   Many ORBIT windows close when you click their dark background. When the mouse is PRESSED inside the window
+   (resize corner, title bar, selecting text) and RELEASED outside it, the browser fires that "click" on the
+   background — and the window closed. Such a click is now ignored; a real click on the background still closes. */
+(function () {
+  let down = null;
+  document.addEventListener('pointerdown', e => { down = e.target; }, true);
+  document.addEventListener('click', e => {
+    const t = e.target, d = down; down = null;
+    if (!d || d === t || !(t instanceof Element) || !t.contains(d)) return;   /* pressed and released on the same element → a normal click */
+    let cs; try { cs = getComputedStyle(t); } catch (x) { return; }
+    if (cs.position !== 'fixed') return; const r = t.getBoundingClientRect();
+    if (r.width < innerWidth * 0.8 || r.height < innerHeight * 0.8) return;   /* only full-screen backdrops */
+    e.stopImmediatePropagation(); e.preventDefault();
+  }, true);
+})();

@@ -34,7 +34,7 @@ function roLvCompute() {
     let placed = 0;
     lens.forEach((len0, j) => { const ideal = (j + 0.5) * N / lens.length; for (let len = len0; len >= (full ? len0 : Math.min(minB, len0)); len--) { let s = -1; for (const r of prefs) { s = best(len, r[0], r[1], r[0]); if (s >= 0) break; } if (s < 0) s = best(len, 0, N - 1, ideal); if (s >= 0) { put(s, len); placed += len; break; } } });
     for (let guard = 0; !full && placed < need && guard < 12; guard++) { let done = false; for (let len = Math.min(need - placed, maxB); len >= 1; len--) { const s = best(len, 0, N - 1, N / 2); if (s >= 0) { put(s, len); placed += len; done = true; break; } } if (!done) break; }
-    blocks.sort((a, b) => a.from < b.from ? -1 : 1); if (placed < need) unplaced.push(`${p.name} (${p.id}): ${need - placed} day(s)${full ? ' — needs one free period of ' + need + ' days' : ''}`);
+    blocks.sort((a, b) => a.from < b.from ? -1 : 1); if (placed < need) unplaced.push(`${escapeHtml(p.name)} (${p.id}): ${need - placed} day(s)${full ? ' — needs one free period of ' + need + ' days' : ''}`);
   });
   const tot = Object.values(plan).reduce((a, x) => a + x.b.reduce((s2, b) => s2 + b.days, 0), 0);
   notes.push(`${P.length - noBal} people planned, ${tot} leave day(s) placed.`); if (noBal) notes.push(`${noBal} have no balance left.`);
@@ -231,8 +231,11 @@ async function atReadFile(file) {
 }
 
 /* ---------- storage ---------- */
-function atSave() { try { localStorage.setItem(AT_KEY, JSON.stringify({ file: at.file, loaded: at.loaded, grace: at.grace, rows: at.rows.map(r => { const o = Object.assign({}, r); delete o._t; return o; }) })); return true; } catch (e) { sectionToast('Attendance loaded, but it is too large to keep in this browser — upload again next time.', 'warn'); return false; } }
-function atLoad() { try { const d = JSON.parse(localStorage.getItem(AT_KEY) || 'null'); if (d && Array.isArray(d.rows)) { at.rows = d.rows.map(atIndex); at.file = d.file || ''; at.loaded = d.loaded || ''; at.grace = d.grace != null ? d.grace : 15; } } catch (e) {} }
+/* ORBIT 594 — the attendance rows are kept in the browser in a compact form (column names once, rows as arrays): about 3× smaller, so the 5 MB browser limit is reached much later */
+function atSave() { try { const ks = [], seen = new Set(); at.rows.forEach(r => { for (const k in r) if (k !== '_t' && !seen.has(k)) { seen.add(k); ks.push(k); } });
+    localStorage.setItem(AT_KEY, JSON.stringify({ file: at.file, loaded: at.loaded, grace: at.grace, k: ks, r: at.rows.map(r => ks.map(k => r[k] === undefined ? null : r[k])) })); return true; } catch (e) { sectionToast('Attendance loaded, but it is too large to keep in this browser — upload again next time.', 'warn'); return false; } }
+function atLoad() { try { const d = JSON.parse(localStorage.getItem(AT_KEY) || 'null'); if (!d) return; let rows = null; if (Array.isArray(d.rows)) rows = d.rows; else if (Array.isArray(d.k) && Array.isArray(d.r)) rows = d.r.map(a => { const o = {}; d.k.forEach((k, i) => { if (a[i] !== null) o[k] = a[i]; }); return o; });
+    if (rows) { at.rows = rows.map(atIndex); at.file = d.file || ''; at.loaded = d.loaded || ''; at.grace = d.grace != null ? d.grace : 15; } } catch (e) {} }
 
 /* ---------- derived ---------- */
 const atDates = () => [...new Set(at.rows.map(r => r.date))].sort();
@@ -261,13 +264,19 @@ function atFilterRender() {
 function atPick(key, val) { if (!key) return; const cur = at.f[key] || []; at.f[key] = cur.length === 1 && cur[0] === String(val) ? [] : [String(val)]; if (!at.f[key].length) delete at.f[key]; PLQ('#atFHost').dataset.sig = ''; atRefresh(); }
 
 /* ---------- KPI helpers ---------- */
+/* ⏱ net working hours: a worked day counts its hours minus the break (1 h by default — Attendance settings · a2.cfg.brk) */
+function atBreak() { const v = Number(typeof a2 !== 'undefined' && a2.cfg && a2.cfg.brk != null ? a2.cfg.brk : 1); return isFinite(v) && v >= 0 ? v : 1; }
+function atNet(h) { h = +h || 0; return h > 0 ? Math.max(0, h - atBreak()) : 0; }
 function atKpi(l, v, s, f) { return `<div class="pl-kpi${f ? ' click' : ''}" ${f ? `data-f="${plEsc(f)}"` : ''}><div class="lbl">${plEsc(l)}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`; }
 function atDashKpis() {
   const V = atView(), n = V.length, c = s => V.filter(r => r.st === s).length, pres = c('Present'), one = c('One punch'), abs = c('Absent') + c('No punch'), lv = c('Leave'), off = c('Off'), emp = new Set(V.map(r => r.id)).size;
-  const sched = n - lv - off, attended = pres + one, W = V.filter(r => r.st === 'Present'), avgW = W.length ? W.reduce((a, r) => a + atHours(r), 0) / W.length : 0, avgR = W.length ? W.reduce((a, r) => a + (r.req || 0), 0) / W.length : 0;
+  const sched = n - lv - off, attended = pres + one, W = V.filter(r => r.st === 'Present'), avgW = W.length ? W.reduce((a, r) => a + atNet(atHours(r)), 0) / W.length : 0, avgG = W.length ? W.reduce((a, r) => a + atHours(r), 0) / W.length : 0, avgR = W.length ? W.reduce((a, r) => a + (r.req || 0), 0) / W.length : 0;
   const P = V.map(r => ({ r, p: atPunct(r) })).filter(x => x.p.late != null), late = P.filter(x => x.p.late).length, ot = V.reduce((a, r) => a + (r.ot || 0), 0);
   PLQ('#atKpis').innerHTML = atKpi('Employee-days', plF(n), `${plF(emp)} employee(s) · ${atDates().length} day(s) loaded`) + atKpi('Present', plF(pres), n ? plP(pres / n, 0) + ' of records' : '', 'st:Present') + atKpi('One punch only', plF(one), (ol => ol ? `${plF(ol)} on ${atDateLabel(atLast())} — may still be on shift` : 'IN or OUT missing')(V.filter(r => r.st === 'One punch' && r.date === atLast() && r.outT == null).length), 'st:One punch') + atKpi('Absent / no punch', plF(abs), n ? plP(abs / n, 0) + ' of records' : '', 'st:Absent') + atKpi('On leave / off', plF(lv + off), `${plF(lv)} leave · ${plF(off)} off`, 'st:Leave')
-    + atKpi('Attendance rate', sched ? plP(attended / sched, 1) : '—', 'attended ÷ scheduled (excl. leave/off)') + atKpi('Avg hours worked', plF(avgW, 1) + ' h', `required ${plF(avgR, 1)} h · complete days`) + atKpi('Late arrivals', P.length ? plP(late / P.length, 0) : '—', `${plF(late)} of ${plF(P.length)} vs shift code · grace ${at.grace} min`) + atKpi('Overtime', plF(ot, 0) + ' h', `${plF(V.reduce((a, r) => a + (r.not || 0), 0), 0)} normal · ${plF(V.reduce((a, r) => a + (r.fot || 0) + (r.rot || 0) + (r.hot || 0), 0), 0)} Fri/rest/holiday`);
+    + atKpi('Attendance rate', sched ? plP(attended / sched, 1) : '—', 'attended ÷ scheduled (excl. leave/off)') + atKpi('Avg working h / staff / day', plF(avgW, 1) + ' h', `net of ${plF(atBreak(), 1)} h break · gross ${plF(avgG, 1)} h · required ${plF(avgR, 1)} h`) + atKpi('Late arrivals', P.length ? plP(late / P.length, 0) : '—', `${plF(late)} of ${plF(P.length)} vs shift code · grace ${at.grace} min`) + atKpi('Overtime', plF(ot, 0) + ' h', `${plF(V.reduce((a, r) => a + (r.not || 0), 0), 0)} normal · ${plF(V.reduce((a, r) => a + (r.fot || 0) + (r.rot || 0) + (r.hot || 0), 0), 0)} Fri/rest/holiday`);
+  /* 🔎 every KPI opens the employee-days behind it */
+  try { if (window.SDBD) { const st = (...x) => V.filter(r => x.includes(r.st)), sets = [['Employee-days', V], ['Present', st('Present')], ['One punch only', st('One punch')], ['Absent / no punch', st('Absent', 'No punch')], ['On leave / off', st('Leave', 'Off')], ['Attended (present + one punch)', st('Present', 'One punch')], ['Complete days worked', W], ['Late arrivals', P.filter(x => x.p.late).map(x => x.r)], ['Overtime', V.filter(r => (r.ot || 0) > 0)]];
+    [...PLQ('#atKpis').children].forEach((c, i) => { const z = sets[i]; if (!z) return; const id = SDBD.reg(z[0], z[1]); if (id) { c.setAttribute('data-sdbd', id); c.title = 'Click for the employee-days behind this number'; } }); } } catch (e) {}
 }
 
 /* ---------- per-chart data filter (every chart) ---------- */

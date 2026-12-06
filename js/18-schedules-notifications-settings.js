@@ -16,7 +16,7 @@ function renderSchedules() {
     <div class="schedule-actions btn-row"><button class="secondary small" data-action="toggle" data-id="${s.id}">${s.enabled ? '⏸ Pause' : '▶ Resume'}</button><button class="secondary small" data-action="run" data-id="${s.id}">▶ Run Now</button><button class="danger small icon-only" data-action="delete" data-id="${s.id}">✖</button></div>`;
     card.querySelector('[data-action="toggle"]').addEventListener('click', () => { s.enabled = !s.enabled; if (s.enabled) startSchedule(s); else stopSchedule(s); persistSchedules(); renderSchedules(); });
     card.querySelector('[data-action="run"]').addEventListener('click', () => runScheduleOnce(s));
-    card.querySelector('[data-action="delete"]').addEventListener('click', () => { if (!confirm(`Delete "${s.name}"?`)) return; stopSchedule(s); const i = schedules.findIndex(x => x.id === s.id); if (i >= 0) schedules.splice(i, 1); persistSchedules(); renderSchedules(); });
+    card.querySelector('[data-action="delete"]').addEventListener('click', () => { if (!confirm(`Delete "${escapeHtml(s.name)}"?`)) return; stopSchedule(s); const i = schedules.findIndex(x => x.id === s.id); if (i >= 0) schedules.splice(i, 1); persistSchedules(); renderSchedules(); });
     c.appendChild(card);
   });
   $('navSchedulerBadge').textContent = String(schedules.filter(s => s.enabled).length);
@@ -99,7 +99,7 @@ function renderUploadSchedules() {
     <div class="schedule-actions btn-row"><button class="secondary small" data-action="toggle" data-id="${s.id}">${s.enabled ? '⏸ Pause' : '▶ Resume'}</button><button class="secondary small" data-action="run" data-id="${s.id}">▶ Run Now</button><button class="danger small icon-only" data-action="delete" data-id="${s.id}">✖</button></div>`;
     card.querySelector('[data-action="toggle"]').addEventListener('click', () => { s.enabled = !s.enabled; if (s.enabled) startUploadSchedule(s); else stopUploadSchedule(s); persistUploadSchedules(); renderUploadSchedules(); });
     card.querySelector('[data-action="run"]').addEventListener('click', () => runUploadScheduleOnce(s));
-    card.querySelector('[data-action="delete"]').addEventListener('click', () => { if (!confirm(`Delete "${s.name}"?`)) return; stopUploadSchedule(s); const i = uploadSchedules.findIndex(x => x.id === s.id); if (i >= 0) uploadSchedules.splice(i, 1); persistUploadSchedules(); renderUploadSchedules(); });
+    card.querySelector('[data-action="delete"]').addEventListener('click', () => { if (!confirm(`Delete "${escapeHtml(s.name)}"?`)) return; stopUploadSchedule(s); const i = uploadSchedules.findIndex(x => x.id === s.id); if (i >= 0) uploadSchedules.splice(i, 1); persistUploadSchedules(); renderUploadSchedules(); });
     c.appendChild(card);
   });
   $('navSchedulerUploadBadge').textContent = String(uploadSchedules.filter(s => s.enabled).length);
@@ -323,6 +323,9 @@ async function tf_loadUrl(quiet) {
   $('msSaveBtn').addEventListener('click', () => { if (!isAdmin()) { ms_status('✘ Only administrators can change this.', 'error'); return; } try { localStorage.setItem(MS_CFG_KEY, JSON.stringify({ tenantId: $('msTenant').value.trim(), clientId: $('msClient').value.trim(), siteUrl: $('globalSiteUrl').value.trim() })); ms_app = null; ms_status('✅ Saved on this browser. To give the IDs to every user, also paste them into MS_AUTH_DEFAULT in the HTML file.', 'success'); } catch (e) { ms_status('✘ ' + e.message, 'error'); } });
   $('msSignInBtn').addEventListener('click', () => ms_signIn(true));
   $('msSignOutBtn').addEventListener('click', ms_signOut);
+  $('msSwitchBtn').addEventListener('click', () => { if (!ms_configured()) { ms_status('Enter the Tenant ID and Client ID first.', 'warn'); return; } ms_switch(); });
+  $('msPwdBtn').addEventListener('click', () => { window.open('https://mysignins.microsoft.com/security-info/password/change', '_blank', 'noopener'); ms_status('Microsoft opened its own page to change the password. After changing it, press “Switch account” (or Sign in) and use the new password.', 'info'); });
+  setTimeout(() => { try { ms_showWho(); } catch (e) {} }, 1500);
   const pill = document.querySelector('#tokenPill'); if (pill) { pill.style.cursor = 'pointer'; pill.title = 'Click to sign in with Microsoft (when configured)'; pill.addEventListener('click', () => { if (ms_configured()) ms_signIn(true); }); }
   if (ms_configured()) setTimeout(() => ms_signIn(false), 600);   // silent sign-in on load
 })();
