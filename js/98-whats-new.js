@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 634, v: 'gallon5m', area: 'Mobile', ic: '🫙', t: 'Mobile: 5 Gallon entry, tap-to-view photos, rack scan',
+      d: 'The mobile app now follows the latest Power Apps changes. New screen WHs Daily Data → “5 Gallon”: choose DC or Plant, the date and the site, enter the bottle figures for Oasis, Aqua and Oasis Zero (with group totals), then Save draft or Submit day — a locked day is view-only. Every photo in the app can now be tapped to see it big (tap again to close). The Checker / Receiving stocks screens have a new “Scan rack” button that selects the rack from its barcode.',
+      pts: ['Mobile → WHs Daily Data → 5 Gallon', 'Tap any photo to open it full screen', 'Checker release → ▦ Scan rack'] },
     { b: 633, v: 'camcount', area: 'Mobile', ic: '📸', t: 'Mobile: count the stock on the floor by camera',
       d: 'New mobile screen WMS operation → “Count by Camera”. Choose by item or by location, take 1–4 photos of the stock, and the AI (the same Gemini key the administrator already set for AI image analysis) estimates the number of pallets, cartons or units. You check or correct the number, enter how many base units are in each counted pallet/carton, and ORBIT compares it with the system stock of that item (and location) and shows Match / Short / Extra. Lines are collected in a count sheet that can be e-mailed. The AI number is an estimate — your confirmed number is what counts.' },
     { b: 632, v: 'opentrips', area: 'Logistics', ic: '🛠', t: 'Close / cancel trips fixed · Select all in Data updates',
