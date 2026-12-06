@@ -7,6 +7,9 @@
 (function () {
   const Q = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const WN = [
+    { b: 635, v: 'tasksm', area: 'Mobile', ic: '✅', t: 'Mobile: Tasks — My Tasks and Assign Task',
+      d: 'The mobile app now has the Tasks module of the Power App. “My Tasks” lists what is assigned to you (and your planned trips), marks a task Seen when you open it, lets you Start it and mark it Done with a note and photos, and creates today’s recurring tasks for you automatically. “Assign Task” sends a one-off task to chosen people, your team or your whole location, or saves a Daily / Weekly / Monthly recurring task, with the new attachment option: Not required, Optional or Mandatory (and how many files). A task with a mandatory attachment cannot be finished without the photos.',
+      pts: ['Mobile → Tasks → My Tasks', 'Mobile → Tasks → Assign Task', 'Attachments: Not required / Optional / Mandatory'] },
     { b: 634, v: 'gallon5m', area: 'Mobile', ic: '🫙', t: 'Mobile: 5 Gallon entry, tap-to-view photos, rack scan',
       d: 'The mobile app now follows the latest Power Apps changes. New screen WHs Daily Data → “5 Gallon”: choose DC or Plant, the date and the site, enter the bottle figures for Oasis, Aqua and Oasis Zero (with group totals), then Save draft or Submit day — a locked day is view-only. Every photo in the app can now be tapped to see it big (tap again to close). The Checker / Receiving stocks screens have a new “Scan rack” button that selects the rack from its barcode.',
       pts: ['Mobile → WHs Daily Data → 5 Gallon', 'Tap any photo to open it full screen', 'Checker release → ▦ Scan rack'] },
