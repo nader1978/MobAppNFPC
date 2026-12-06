@@ -1,33 +1,50 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta name="theme-color" content="#0f1a3a">
 <meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://alcdn.msauth.net; style-src 'self' 'unsafe-inline' https:; font-src 'self' data: https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https: wss: blob: data:; frame-src 'self' https: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://login.microsoftonline.com">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<!-- ORBIT phone app (build 262): installable, full screen from the home screen -->
+<meta name="theme-color" content="#0f1a3a">
+<!-- ORBIT phone app: installable, full screen from the home screen -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ORBIT">
+<meta name="apple-mobile-web-app-title" content="ORBIT ERP – NFPC">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="application-name" content="ORBIT">
+<meta name="application-name" content="ORBIT ERP – NFPC">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icons/orbit-apple-180.png">
-<title>ORBIT Mobile</title>
+
+<title>ORBIT ERP – NFPC</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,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" />
 <script>window.ORBIT_MOBILE = 1;   /* mobile.html = the ORBIT mobile app entry page (same files as index.html) */</script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-<link rel="stylesheet" href="css/01-base.css?v=262">
-<link rel="stylesheet" href="css/02-mobile.css?v=262">
-<link rel="stylesheet" href="css/03-pro-theme.css?v=262">
-<link rel="stylesheet" href="css/04-logistics-plan.css?v=262">
-<link rel="stylesheet" href="css/05-phone-app.css?v=262">
-<link rel="stylesheet" href="css/06-mobile-layouts.css?v=262">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js" integrity="sha384-SALc35EccAf6RzGw4iNsyj7kTPr33K7RoGzYu+7heZhT8s0GZouafRiCg1qy44AS" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<link rel="stylesheet" href="css/01-base.css?v=583">
+<link rel="stylesheet" href="css/02-mobile.css?v=375">
+<link rel="stylesheet" href="css/03-pro-theme.css?v=375">
+<link rel="stylesheet" href="css/04-logistics-plan.css?v=375">
+<link rel="stylesheet" href="css/05-phone-app.css?v=375">
+<link rel="stylesheet" href="css/06-mobile-layouts.css?v=375">
 </head>
 <body>
+<script src="js/00-boot-themes.js?v=628"></script>
+<div id="bootLoad" class="bt-st" role="progressbar" aria-label="Loading ORBIT" aria-valuemin="0" aria-valuemax="100" style="position:fixed;inset:0;z-index:2147483600;background:#0e1626;color:#fff;font-family:system-ui,Segoe UI,sans-serif"></div>
+<script>
+/* boot progress: counts the app files as they arrive, draws the theme chosen by the administrator (default T · Liquid circle), closes when everything is loaded */
+(function(){var N=141,t0=Date.now(),done=0,el=document.getElementById('bootLoad'),B=window.ORBIT_BOOT,fin=false,hn=null,P=0;
+try{if(B)B.mount(el,null,true);else el.innerHTML='<div style="margin:auto;text-align:center"><b style="font-size:28px;letter-spacing:.2em">ORBIT</b><div id="bootHint"></div></div>'}catch(e){}
+hn=el.querySelector('#bootHint');
+function paint(){if(fin)return;var s=(Date.now()-t0)/1000;P=Math.min(96,Math.round(done/N*100));el.setAttribute('aria-valuenow',P);try{if(B)B.upd(el,P,Math.min(done,N),N)}catch(e){}
+var eta=P>8?Math.max(1,Math.round(s/P*(100-P))):0;if(hn)hn.textContent=s>6?(eta?'About '+eta+' s left. ':'')+'Slow connection — the files are kept, so the next start is faster.':(eta&&s>2?'About '+eta+' s left':'')}
+try{var cnt=function(l){l.forEach(function(e){if(/\/(js|css)\//.test(e.name))done++});paint()};cnt(performance.getEntriesByType('resource'));new PerformanceObserver(function(l){cnt(l.getEntries())}).observe({type:'resource'})}catch(e){}
+var iv=setInterval(paint,400);paint();
+function close(){if(fin)return;fin=true;clearInterval(iv);try{if(B)B.upd(el,100,N,N)}catch(e){}if(hn)hn.textContent='';el.setAttribute('aria-valuenow',100);setTimeout(function(){el.style.opacity=0;setTimeout(function(){el.remove()},400)},300)}
+window.addEventListener('load',function(){setTimeout(close,150)});setTimeout(close,60000);
+if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.protocol+'//'+location.hostname)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+})();
+</script>
 
 <!-- LOGIN -->
 <div class="login-screen" id="loginScreen">
@@ -52,6 +69,7 @@
       <div class="login-error" id="loginError"></div>
     </form>
     <div class="login-hint" id="srLogin" style="display:none;"></div>
+    <div id="loginVersion" style="text-align:center;font-size:12px;opacity:.7;margin-top:14px;letter-spacing:.3px"></div>
     <div class="login-hint" id="firstRunHint" style="display:none;">
       <strong>First run:</strong> Sign in with <code>admin</code> / <code>admin</code>.
       You'll be asked to set a new password immediately.
@@ -88,9 +106,12 @@
       <div class="nav-item" data-view="wmv" data-perm="uploader"><span class="icon">🏭</span><span>WHs Movements (FEFO)</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="smv" data-perm="uploader"><span class="icon">🧾</span><span>Stock Movement Entry</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="dailytracker" data-perm="exporter"><span class="icon">📅</span><span>Daily Update Tracker</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="g5" data-perm="g5"><span class="icon">🫙</span><span>5 Gallon</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="rpa" data-perm="rpa"><span class="icon">🧱</span><span>RM &amp; PM Analysis</span><span class="badge new">NEW</span></div>
       <div class="nav-section-label">Planning Dept.</div>
       <div class="nav-item" data-view="planning" data-perm="planning"><span class="icon">📊</span><span>Planning Dashboard</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="planning-upload" data-perm="planning-upload"><span class="icon">📥</span><span>Planning Data Upload</span></div>
+      <div class="nav-item" data-view="demandplan" data-perm="planning"><span class="icon">📥</span><span>Demand Plan vs Execution</span><span class="badge new">NEW</span></div>
       <div class="nav-section-label">Daily Plan</div>
       <div class="nav-item" data-view="dailyplan" data-perm="dailyplan"><span class="icon">🚚</span><span>Daily Plan Dashboard</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="dailyplan-upload" data-perm="dailyplan-upload"><span class="icon">📤</span><span>Daily Plan Upload</span></div>
@@ -111,12 +132,19 @@
       <div class="nav-item" data-view="listan" data-perm="listan"><span class="icon">📈</span><span>List Analytics</span><span class="badge new">NEW</span></div>
       <div class="nav-section-label">Warehouse Locations</div>
       <div class="nav-item" data-view="locsign" data-perm="locsign"><span class="icon">🪧</span><span>Signboards &amp; Rack Labels</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="rklp" data-perm="locsign"><span class="icon">🏷</span><span>Rack Labels Print</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="rkst" data-perm="users"><span class="icon">🛠</span><span>Rack Setup</span><span class="badge new">ADMIN</span></div>
       <div class="nav-item" data-view="wh3d" data-perm="locsign"><span class="icon">🧊</span><span>3D Warehouse View</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="whov"><span class="icon">🏢</span><span>Warehouses Overview (3D)</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="cinv"><span class="icon">📦</span><span>Consolidated Inventory</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="rkc" data-perm="locsign"><span class="icon">🛡</span><span>Rack Hits &amp; Damages</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="insp"><span class="icon">✅</span><span>WHs Inspection</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="flr" data-perm="locsign"><span class="icon">🏗</span><span>Forklift Receiving</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="fla" data-perm="locsign"><span class="icon">📈</span><span>Forklift Activity</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="fle" data-perm="locsign"><span class="icon">⛽</span><span>Forklift Energy</span><span class="badge new">NEW</span></div>
       <div class="nav-section-label">Staff Attendance</div>
       <div class="nav-item" data-view="att" data-perm="att"><span class="icon">🕒</span><span>Attendance Analytics</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="aem" data-perm="att"><span class="icon">🕒</span><span>Attendance by Employees</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="otrules" data-perm="att"><span class="icon">⏱</span><span>Overtime, Slots &amp; Breaks</span></div>
       <div class="nav-item" data-view="otr" data-perm="att"><span class="icon">⚖</span><span>OT Approved vs Recovered</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="otapp" data-perm="otapp"><span class="icon">✅</span><span>OT Approvals</span><span class="badge new">NEW</span></div>
@@ -132,10 +160,14 @@
       <div class="nav-item" data-view="eqw" data-perm="uploader"><span class="icon">🛠</span><span>Equipment Workshop</span><span class="badge new">NEW</span></div>
       <div class="nav-section-label">Projects</div>
       <div class="nav-item" data-view="prj" data-perm="planning"><span class="icon">🏗</span><span>Project Progress</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="tt" data-perm="mgw"><span class="icon">✅</span><span>Team Tasks</span><span class="badge new">NEW</span></div>
       <div class="nav-section-label">Management Report</div>
       <div class="nav-item" data-view="mgt" data-perm="mgt"><span class="icon">📊</span><span>Mngt Daily Report</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="mgw" data-perm="mgw"><span class="icon">📈</span><span>Mngt Daily Report (SharePoint)</span><span class="badge new">NEW</span></div>
       <div class="nav-item" data-view="whu" data-perm="mgw"><span class="icon">🏭</span><span>WHs Utilization</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="whdu" data-perm="mgw"><span class="icon">📅</span><span>WHs Daily Data Update</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="whtmp" data-perm="mgw"><span class="icon">🌡</span><span>Temperature Daily Records</span><span class="badge new">NEW</span></div>
+      <div class="nav-item" data-view="opa" data-perm="mgw"><span class="icon">🏭</span><span>Oasis Production Daily</span><span class="badge new">NEW</span></div>
       <div class="nav-section-label">Automation</div>
       <div class="nav-item" data-view="scheduler" data-perm="scheduler"><span class="icon">⏰</span><span>Scheduled Exports</span><span class="badge" id="navSchedulerBadge">0</span></div>
       <div class="nav-item" data-view="scheduler-upload" data-perm="scheduler-upload"><span class="icon">⏫</span><span>Scheduled Uploads</span><span class="badge" id="navSchedulerUploadBadge">0</span></div>
@@ -160,9 +192,9 @@
       <div class="nav-item" data-view="help"><span class="icon">❔</span><span>Help</span></div>
     </nav>
     <div class="sidebar-footer">
-      <div>v12.7 · Field Mapping</div>
-      <div style="margin-top:2px;">Signed in</div>
-      <div id="sbBuild" style="margin-top:2px;font-weight:700;opacity:.95" title="Update version code — the same number is on the file name and in the update banner"></div>
+      <div id="sbAi" style="font-weight:700" title="The AI service used by ORBIT for photo analysis and AI reports"></div>
+      <div id="sbClock" style="margin-top:2px;font-variant-numeric:tabular-nums" title="Current date and time"></div>
+      <div id="sbBuild" style="margin-top:2px;font-weight:700;opacity:.95" title="ORBIT version"></div>
     </div>
   </aside>
 
@@ -199,13 +231,17 @@
             <div class="form-group" style="margin:0"><label>Received trailer no. / source <span class="hint">e.g. left over</span></label><input type="text" id="smvTrl" placeholder="e.g. 35587" style="min-width:190px"></div>
           </div>
           <div id="smvRoot"></div>
-          <div class="btn-row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" data-a="add">➕ Add line</button><button type="button" class="ghost" data-a="add5">➕ Add 5 lines</button><button type="button" class="ghost" data-a="paste">📋 Paste from Excel</button><button type="button" class="ghost" data-a="file">📂 Open Excel file</button><input type="file" id="smvFile" accept=".xlsx,.xls,.csv" hidden><button type="button" class="ghost" data-a="clear">🧹 Clear</button><button type="button" class="ghost ct-open" data-ct-for="#smvRoot" title="Show / hide, re-arrange and resize the columns of the lines">▦ Columns</button><button type="button" class="secondary" data-a="reloc" title="Move pallets from one rack position to another">🔁 Relocate pallets</button><span style="flex:1"></span><button type="button" class="secondary" id="smvFefo" data-a="fefo" style="display:none" title="For every line with a SKU and a Qty released but no batch: suggest the batches, rack positions and quantities by FEFO">⚡ Suggest by FEFO</button><button type="button" class="secondary" id="smvPick" data-a="topick" style="display:none" title="Send to the picking list (WH_Pick_Transit_tbl). Nothing is released until the picker confirms in WHs Movements → Pick transit.">📋 Push to picking list</button><button type="button" class="success" id="smvSave" data-a="save">☁ Save to SharePoint</button></div>
+          <div class="btn-row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" data-a="add">➕ Add line</button><button type="button" class="ghost" data-a="add5">➕ Add 5 lines</button><button type="button" class="ghost" data-a="paste">📋 Paste from Excel</button><button type="button" class="secondary" data-a="rcvimp" title="Import a receiving file (trailer / PO / JDE export): items and quantities go into the table, you complete batch, dates and rack, then post">📥 Import receiving file</button><button type="button" class="ghost" data-a="file">📂 Open Excel file</button><input type="file" id="smvFile" accept=".xlsx,.xls,.csv" hidden><button type="button" class="ghost" data-a="clear">🧹 Clear</button><button type="button" class="ghost ct-open" data-ct-for="#smvRoot" title="Show / hide, re-arrange and resize the columns of the lines">▦ Columns</button><button type="button" class="secondary" data-a="reloc" title="Move pallets from one rack position to another">🔁 Relocate pallets</button><span style="flex:1"></span><button type="button" class="secondary" id="smvFefo" data-a="fefo" style="display:none" title="For every line with a SKU and a Qty released but no batch: suggest the batches, rack positions and quantities by FEFO">⚡ Suggest by FEFO</button><button type="button" class="secondary" id="smvPick" data-a="topick" style="display:none" title="Send to the picking list (WH_Pick_Transit_tbl). Nothing is released until the picker confirms in WHs Movements → Pick transit.">📋 Push to picking list</button><button type="button" class="success" id="smvSave" data-a="save" title="Save the lines to the stock ledger (SharePoint)">✅ Post to Inventory</button></div>
           <div id="smvStatus" class="status-msg smv-hint" style="margin-top:8px"></div>
         </div>
         <div class="card"><div class="card-header"><div class="card-title">🕘 Latest movements in the list</div><button type="button" class="ghost small ct-open" data-ct-for="#smvRecent" title="Show / hide, re-arrange and resize the columns">▦ Columns</button></div><div id="smvRecent"></div></div>
         <div class="card" id="smvMobCard"><div class="card-header"><div class="card-title">📱 Mobile — picking in transit &amp; received <span class="text-sm" style="font-weight:400">— what was pushed to the pickers, picked / loaded on the mobile, and confirmed</span></div><div class="btn-row"><button type="button" class="secondary small" data-smm="reload" title="Re-read the picking list and the movements">🔄 Reload</button></div></div>
           <div class="pl-tabs" id="smvMobTabs" style="margin:4px 0 8px"></div><div id="smvMob"></div></div>
       </div>
+      <div class="view" id="view-tt"></div>
+      <div class="view" id="view-aem"></div>
+      <div class="view" id="view-g5"></div>
+      <div class="view" id="view-rpa"></div>
       <div class="view" id="view-prj">
         <div class="card" id="prjCard">
           <div class="card-header"><div class="card-title">🏗 Project Progress <span class="text-sm" style="font-weight:400;">— register projects, update progress per phase, record costs &amp; manpower · saved to SharePoint lists</span></div>
@@ -258,6 +294,14 @@
           <div id="ewBody"></div>
         </div>
       </div>
+      <div class="view" id="view-insp">
+        <div class="card" id="inspCard">
+          <div class="card-header"><div class="card-title">✅ WHs Inspection <span class="text-sm" style="font-weight:400;">— inspection events &amp; observation points · by WHs · by dept (Field_Visits_Observations_hdr_tbl · WHs_Facilities_Rqrmnt_tbl)</span></div>
+            <div class="btn-row"><button class="secondary small" type="button" data-in="reload" title="Re-read the inspection lists">🔄 Reload</button></div></div>
+          <div id="inspStatus" class="status-msg" style="font-size:12px;margin-bottom:8px"></div>
+          <div id="inspBody" data-nohc="1"></div>
+        </div>
+      </div>
       <div class="view" id="view-rkc">
         <div class="card" id="rkcCard">
           <div class="card-header"><div class="card-title">🛡 Rack Hits &amp; Damages <span class="text-sm" style="font-weight:400;">— rack inspections from the mobile app (Store_Inspections_RowDtls_tbl) · racks × dates per location · shown on the 3D</span></div>
@@ -282,6 +326,9 @@
           <div id="flaBody"></div>
         </div>
       </div>
+      <div class="view" id="view-fle">
+        <div class="card" id="fleCard"><div class="card-header"><div class="card-title">⛽ Forklift Energy <span class="text-sm" style="font-weight:400;">— fuel · LPG · battery consumption of the forklifts (FLO_LGV_Usage_tbl) · by forklift, by month, records and exceptions</span></div><div class="btn-row"><button class="secondary small" type="button" data-fe="reload" title="Re-read the energy records">🔄 Reload</button></div></div><div id="fleStatus" class="status-msg" style="font-size:12px;margin-bottom:6px"></div><div id="fleBody"></div></div>
+      </div>
       <div class="view" id="view-whu">
         <div class="card" id="whuCard">
           <div class="card-header"><div class="card-title">🏭 WHs Utilization <span class="text-sm" style="font-weight:400;">— capacity, used and free pallets per warehouse and storage area, read directly from Daily_Meeting_Report_Data_tbl (8-WHs Capacity Status)</span></div>
@@ -293,6 +340,9 @@
         <div class="pl-grid" id="whuGrid" style="margin-top:12px;"></div>
         <div class="card" id="whuTblCard" style="margin-top:12px;"><div class="card-header"><div class="card-title">📋 By storage area <span class="text-sm" style="font-weight:400;">— average over the date filter and on the To date</span></div></div><div id="whuTbl"></div></div>
       </div>
+      <div class="view" id="view-whdu"></div>
+      <div class="view" id="view-opa"><div class="card" id="opaCard"><div class="card-header"><div class="card-title">🏭 Oasis AUH Production <span class="text-sm" style="font-weight:400;">— daily analysis of the Oasis AUH Daily Report · efficiency, production, rejection, stoppages, trends</span></div><div class="btn-row"><button class="secondary small" type="button" data-o="clear" title="Remove the stored report from this device">🗑 Clear</button></div></div><div id="opaStatus" class="status-msg" style="font-size:12px;margin-bottom:6px"></div><div id="opaBody"></div></div></div>
+      <div class="view" id="view-whtmp"></div>
       <div class="view" id="view-md-inv"></div>
       <div class="view" id="view-md-uom"></div>
       <div class="view" id="view-md-usr"></div>
@@ -312,6 +362,22 @@
             <div class="btn-row"><button class="secondary small" type="button" data-or="reload" title="Re-read the four OT lists">🔄 Reload</button><button class="secondary small" data-acm="1" type="button" title="All actions of this screen" aria-haspopup="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="vertical-align:-3px"><path d="M4 6h16M4 12h16M4 18h16"/></svg> Actions</button><span class="tm-hid" style="display:none"><button type="button" data-or="print">🖨 Print</button><button type="button" data-or="excel">📊 Excel</button><button type="button" data-or="mail">✉ Email</button><button type="button" data-or="expand">⤢ Expand</button><button type="button" data-or="reload">🔄 Reload data</button></span></div></div>
           <div id="otrStatus" class="status-msg" style="font-size:12px;margin-bottom:6px"></div>
           <div id="otrBody"></div>
+        </div>
+      </div>
+      <div class="view" id="view-whov">
+        <div class="card" id="whovCard">
+          <div class="card-header"><div class="card-title">🏢 Warehouses Overview (3D) <span class="text-sm" style="font-weight:400;">— all warehouses · occupied capacity · shelf life of the stock</span></div>
+            <div class="btn-row"><button class="secondary small" type="button" data-wo="reload" title="Re-read racks and stock">🔄 Reload</button></div></div>
+          <div id="woStatus" class="status-msg" style="font-size:12px;margin-bottom:8px"></div>
+          <div id="woBody" data-nohc="1"></div>
+        </div>
+      </div>
+      <div class="view" id="view-cinv">
+        <div class="card" id="cinvCard">
+          <div class="card-header"><div class="card-title">📦 Consolidated Inventory <span class="text-sm" style="font-weight:400;">— UHT + Oasis water stock reports in one view · by SKU, category, warehouse and region</span></div>
+            <div class="btn-row"><button class="success small" type="button" data-ci="up" title="Pick the UHT inventory report and / or the Oasis daily stock report — both at once is fine">📂 Upload reports</button><button class="ghost small" type="button" data-ci="clr" title="Remove the uploaded reports from this browser">🗑 Clear</button></div></div>
+          <div id="ciStatus" class="status-msg" style="font-size:12px;margin-bottom:8px"></div>
+          <div id="ciBody" data-nohc="1"></div>
         </div>
       </div>
       <div class="view" id="view-wh3d">
@@ -1250,6 +1316,7 @@
           <div id="lpPaneTpl" style="display:none"></div>
           <div id="lpPaneCh" style="display:none"></div>
           <div id="lpPaneReq" style="display:none"></div>
+          <div id="lpPaneDC" style="display:none"></div>
           <div id="lpPaneUp" style="display:none">
             <div class="card-desc">Uploads the trips of the plan (after you reviewed / amended them) as <strong>one SharePoint list item per trip row</strong>. Pick the list and map the columns once — it is remembered. Rows already uploaded are skipped unless you tick the option; editing a row marks it as not uploaded again.</div>
             <div class="form-grid three"><div class="form-group"><label>SharePoint list</label><div class="list-picker" data-list-picker="lp-up"></div></div><div class="form-group"><label>Date from</label><input type="date" id="lpUpFrom"></div><div class="form-group"><label>Date to</label><input type="date" id="lpUpTo"></div></div>
@@ -1367,6 +1434,9 @@
             <div class="table-wrap" style="max-height:640px"><table class="fd-tbl" id="fdmRTable"><thead></thead><tbody></tbody></table></div><div class="btn-row" style="margin-top:6px"><button id="fdmRMore" class="ghost small" type="button" style="display:none">Show 200 more rows</button></div></div>
         </div>
       </div>
+      <!-- ============ DEMAND PLAN vs EXECUTION (Planning Dept.) ============ -->
+      <div class="view" id="view-demandplan"><div id="dmpHost"></div></div>
+
       <!-- ============ MILCO DAILY PLANNING ============ -->
       <div class="view fd-root" id="view-mdp">
         <div class="card" style="padding-bottom:8px;">
@@ -1603,6 +1673,8 @@
       </div>
 
       <!-- ============ LOCATION SIGNBOARDS & RACK LABELS ============ -->
+      <div class="view" id="view-rklp"></div>
+      <div class="view" id="view-rkst"></div>
       <div class="view fd-root" id="view-locsign">
         <div class="card" style="padding-bottom:8px;">
           <div class="card-header"><div class="card-title">🪧 Location Signboards &amp; Rack Labels <span class="text-sm" style="font-weight:400;">— signboards · rack location labels · rack code register (feeds Batch Allocation FEFO)</span></div><div class="pl-tabs" id="rkTabs"></div></div>
@@ -2810,7 +2882,7 @@
         <div class="card">
           <div class="card-header"><div class="card-title">🛡 Admin Console</div></div>
           <style>#adTabs{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}#adTabs button{border:1px solid var(--border);background:transparent;color:inherit;border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:600}#adTabs button.on{background:var(--primary,#1d4ed8);color:#fff;border-color:transparent}</style>
-          <div id="adTabs"><button type="button" data-t="acc" class="on">🧭 Module access</button><button type="button" data-t="log">📜 Logins &amp; activity</button></div>
+          <div id="adTabs"><button type="button" data-t="acc" class="on">🧭 Module access</button><button type="button" data-t="log">📜 Logins &amp; activity</button><button type="button" data-t="boot">🎨 Loading screen</button><button type="button" data-t="nav">🧭 Side panel look</button></div>
           <div id="adHost"></div>
         </div>
       </div>
@@ -2877,7 +2949,7 @@
           <div class="card-header"><div class="card-title">🏠 Switchboard (main page) appearance <span class="badge role-admin">ADMIN ONLY</span></div></div>
           <div class="card-desc">The Switchboard is the main page of the system. Choose its style, accent colour, font, size and corner roundness. Changes preview live; press <strong>Save</strong> to keep them on this browser, or <strong>Copy default</strong> to make them the starting look for every browser.</div>
           <div class="form-grid three">
-            <div class="form-group"><label>Style</label><select id="hmStyle"><option value="A">A · Launcher grid</option><option value="B">B · Executive overview</option><option value="C">C · Zones &amp; trend links</option></select></div>
+            <div class="form-group"><label>Style</label><select id="hmStyle"><option value="A">A · Launcher grid</option><option value="B">B · Executive overview</option><option value="C">C · Zones &amp; trend links</option><option value="J">J · Aurora glass</option><option value="K">K · Editorial</option><option value="L">L · Orbit map</option><option value="M">M · Soft cards + continue</option><option value="N">N · Tabbed launcher</option><option value="O">O · Control tower (dark)</option></select></div>
             <div class="form-group"><label>Accent colour <span class="hint">banner, bars, highlights</span></label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="hmAc" value="#1d4ed8" style="width:54px;height:36px;padding:2px"><label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0"><input type="checkbox" id="hmAcDef" checked> style default</label></div></div>
             <div class="form-group"><label>Font</label><select id="hmFont"><option value="">Default</option><option>Segoe UI</option><option>Arial</option><option>Calibri</option><option>Tahoma</option><option>Verdana</option><option>Trebuchet MS</option><option>Georgia</option><option>Times New Roman</option><option>system-ui</option></select></div>
           </div>
@@ -2950,7 +3022,8 @@
             <div class="form-group"><label>Tenant ID</label><input type="text" id="msTenant" placeholder="00000000-0000-0000-0000-000000000000" /></div>
             <div class="form-group"><label>Client (Application) ID</label><input type="text" id="msClient" placeholder="00000000-0000-0000-0000-000000000000" /></div>
           </div>
-          <div class="btn-row mt-3"><button id="msSaveBtn" class="secondary">💾 Save IDs</button><button id="msSignInBtn">🔐 Sign in with Microsoft</button><button id="msSignOutBtn" class="ghost">Sign out</button></div>
+          <div class="btn-row mt-3"><button id="msSaveBtn" class="secondary">💾 Save IDs</button><button id="msSignInBtn">🔐 Sign in with Microsoft</button><button id="msSwitchBtn" class="secondary" title="Sign in with another Microsoft username / password">🔁 Switch account (another username)</button><button id="msPwdBtn" class="ghost" title="Microsoft passwords are changed on Microsoft's own page">🔑 Change my Microsoft password ↗</button><button id="msSignOutBtn" class="ghost">Sign out</button></div>
+          <div id="msWho" class="text-sm" style="margin-top:6px"></div>
           <div id="msAuthStatus" class="status-msg"></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
           <div class="card-title" style="font-size:13px;margin-bottom:6px;">⚖ UoM conversion list <span class="hint">— drives the “Qty in UoM” column of the trip screens (admin)</span></div>
@@ -3025,104 +3098,140 @@
 
 <div id="fefoPrintArea" style="display:none;"></div>
 
-<script src="js/00-users-data.js?v=262"></script>
-<script src="js/01-core-constants-helpers.js?v=262"></script>
-<script src="js/02-users-and-roles-ui.js?v=262"></script>
-<script src="js/03-excel-styling-fetch-lists-profiles.js?v=262"></script>
-<script src="js/04-confirm-combo-csv.js?v=262"></script>
-<script src="js/05-dropdown-sources-uploader.js?v=262"></script>
-<script src="js/06-warehouse-fefo-batch-allocation.js?v=262"></script>
-<script src="js/07-warehouse-fefo-lookup-uom.js?v=262"></script>
-<script src="js/08-uom-tracker-attachments.js?v=262"></script>
-<script src="js/08b-uom-normalise.js?v=262"></script>
-<script src="js/09-row-details-expand-picking-list.js?v=262"></script>
-<script src="js/10-refresh-all-good-return.js?v=262"></script>
-<script src="js/11-fefo-filter-engine.js?v=262"></script>
-<script src="js/12-uploader-main-lookup.js?v=262"></script>
-<script src="js/13-uploader-key-computation.js?v=262"></script>
-<script src="js/14-exporter-prefilters.js?v=262"></script>
-<script src="js/15-value-cache-record-editor.js?v=262"></script>
-<script src="js/16-data-editor-download.js?v=262"></script>
-<script src="js/17-mapping-sample-check.js?v=262"></script>
-<script src="js/18-schedules-notifications-settings.js?v=262"></script>
-<script src="js/19-email-results.js?v=262"></script>
-<script src="js/20-prefilters-compose.js?v=262"></script>
-<script src="js/21-planning-filters-charts.js?v=262"></script>
-<script src="js/22-planning-dept.js?v=262"></script>
-<script src="js/23-daily-plan-model-charts.js?v=262"></script>
-<script src="js/24-daily-plan-fd-plan.js?v=262"></script>
-<script src="js/25-fd-plan-trips.js?v=262"></script>
-<script src="js/26-production-vs-distribution.js?v=262"></script>
-<script src="js/27-sharepoint-stock-upload-destinations.js?v=262"></script>
-<script src="js/28-oasis-prism-signboards.js?v=262"></script>
-<script src="js/29-staff-roster.js?v=262"></script>
-<script src="js/30-roster-edits-templates.js?v=262"></script>
-<script src="js/31-attendance-leave-planner.js?v=262"></script>
-<script src="js/32-management-daily-report.js?v=262"></script>
-<script src="js/33-logistics-trip-planning.js?v=262"></script>
-<script src="js/34-filter-fields-expand-window.js?v=262"></script>
-<script src="js/35-mngt-report-kpi-charts.js?v=262"></script>
-<script src="js/36-attendance-ot-calc.js?v=262"></script>
-<script src="js/37-warehouse-grouping-nav-back.js?v=262"></script>
-<script src="js/38-mod-switchboard.js?v=262"></script>
-<script src="js/39-mod-tab-hide.js?v=262"></script>
-<script src="js/40-mod-activity-archive.js?v=262"></script>
-<script src="js/40b-create-popup.js?v=262"></script>
-<script src="js/41-mod-stock-movement-entry.js?v=262"></script>
-<script src="js/42-mod-relogin-button.js?v=262"></script>
-<script src="js/43-mod-project-progress.js?v=262"></script>
-<script src="js/44-mod-fleet-management.js?v=262"></script>
-<script src="js/45-mod-whs-movements-fefo.js?v=262"></script>
-<script src="js/45c-pick-transit.js?v=262"></script>
-<script src="js/45a-combobox.js?v=262"></script>
-<script src="js/45d-pallet-relocation.js?v=262"></script>
-<script src="js/46-mod-rmpm-inventory.js?v=262"></script>
-<script src="js/46b-rmpm-mobile.js?v=262"></script>
-<script src="js/47-foc-release-voucher.js?v=262"></script>
-<script src="js/47b-foc-stock-link.js?v=262"></script>
-<script src="js/48-list-analytics.js?v=262"></script>
-<script src="js/49-side-panel-batch-allocation-tabs.js?v=262"></script>
-<script src="js/50-logistics-ready-plan.js?v=262"></script>
-<script src="js/51-location-scope.js?v=262"></script>
-<script src="js/52-title-profiles.js?v=262"></script>
-<script src="js/52a-nav-central.js?v=262"></script>
-<script src="js/52b-brand-central.js?v=262"></script>
-<script src="js/53-rack-locations.js?v=262"></script>
-<script src="js/55-central-config.js?v=262"></script>
-<script src="js/58-session-renew.js?v=262"></script>
-<script src="js/59-mod-warehouse-3d.js?v=262"></script>
-<script src="js/59b-wh3d-rack-setup.js?v=262"></script>
-<script src="js/59d-rack-labels.js?v=262"></script>
-<script src="js/59c-wh3d-picks-link.js?v=262"></script>
-<script src="js/60-update-check.js?v=262"></script>
-<script src="js/56-mod-equipment-workshop.js?v=262"></script>
-<script src="js/61-col-tools.js?v=262"></script>
-<script src="js/62-mod-rack-condition.js?v=262"></script>
-<script src="js/63-mod-ot-recovery.js?v=262"></script>
-<script src="js/64-smv-mobile.js?v=262"></script>
-<script src="js/65-select-search.js?v=262"></script>
-<script src="js/66-orbit-brand.js?v=262"></script>
-<script src="js/67-rack-balance.js?v=262"></script>
-<script src="js/68-movement-report.js?v=262"></script>
-<script src="js/68-whs-utilization.js?v=262"></script>
-<script src="js/69-progress-popup.js?v=262"></script>
-<script src="js/70-chart-motion.js?v=262"></script>
-<script src="js/71-mobile-app.js?v=262"></script>
-<script src="js/72-mgw-shared-utilization.js?v=262"></script>
-<script src="js/73-fd-weekly-transfer.js?v=262"></script>
-<script src="js/75-driver-compliance.js?v=262"></script>
-<script src="js/74-popup-front.js?v=262"></script>
-<script src="js/76-batch-code.js?v=262"></script>
-<script src="js/77-admin-console.js?v=262"></script>
-<script src="js/78-master-data.js?v=262"></script>
-<script src="js/79-mobile-suite.js?v=262"></script>
-<script src="js/79a-mobile-fleet.js?v=262"></script>
-<script src="js/79b-mobile-stock.js?v=262"></script>
-<script src="js/79c-mobile-people.js?v=262"></script>
-<script src="js/79d-lcd-reader.js?v=262"></script>
-<script src="js/79e-mobile-connection.js?v=262"></script>
-<script src="js/80-install-app.js?v=262"></script>
-<script src="js/99-boot.js?v=262"></script>
+<script src="js/00-users-data.js?v=375"></script>
+<script src="js/01-core-constants-helpers.js?v=605"></script>
+<script src="js/02-users-and-roles-ui.js?v=628"></script>
+<script src="js/03-excel-styling-fetch-lists-profiles.js?v=583"></script>
+<script src="js/04-confirm-combo-csv.js?v=375"></script>
+<script src="js/05-dropdown-sources-uploader.js?v=605"></script>
+<script src="js/06-warehouse-fefo-batch-allocation.js?v=375"></script>
+<script src="js/07-warehouse-fefo-lookup-uom.js?v=375"></script>
+<script src="js/08-uom-tracker-attachments.js?v=605"></script>
+<script src="js/08b-list-images.js?v=613"></script>
+<script src="js/08b-uom-normalise.js?v=628"></script>
+<script src="js/09-row-details-expand-picking-list.js?v=605"></script>
+<script src="js/10-refresh-all-good-return.js?v=375"></script>
+<script src="js/11-fefo-filter-engine.js?v=605"></script>
+<script src="js/12-uploader-main-lookup.js?v=375"></script>
+<script src="js/13-uploader-key-computation.js?v=375"></script>
+<script src="js/14-exporter-prefilters.js?v=375"></script>
+<script src="js/15-value-cache-record-editor.js?v=375"></script>
+<script src="js/16-data-editor-download.js?v=375"></script>
+<script src="js/17-mapping-sample-check.js?v=375"></script>
+<script src="js/18-schedules-notifications-settings.js?v=605"></script>
+<script src="js/19-email-results.js?v=375"></script>
+<script src="js/20-prefilters-compose.js?v=375"></script>
+<script src="js/21-planning-filters-charts.js?v=375"></script>
+<script src="js/22-planning-dept.js?v=605"></script>
+<script src="js/23-daily-plan-model-charts.js?v=375"></script>
+<script src="js/24-daily-plan-fd-plan.js?v=375"></script>
+<script src="js/25-fd-plan-trips.js?v=605"></script>
+<script src="js/26-production-vs-distribution.js?v=605"></script>
+<script src="js/27-sharepoint-stock-upload-destinations.js?v=632"></script>
+<script src="js/28-oasis-prism-signboards.js?v=375"></script>
+<script src="js/29-staff-roster.js?v=375"></script>
+<script src="js/30-roster-edits-templates.js?v=375"></script>
+<script src="js/31-attendance-leave-planner.js?v=605"></script>
+<script src="js/32-management-daily-report.js?v=628"></script>
+<script src="js/33-logistics-trip-planning.js?v=475"></script>
+<script src="js/34-filter-fields-expand-window.js?v=594"></script>
+<script src="js/35-mngt-report-kpi-charts.js?v=375"></script>
+<script src="js/36-attendance-ot-calc.js?v=605"></script>
+<script src="js/37-warehouse-grouping-nav-back.js?v=595"></script>
+<script src="js/38-mod-switchboard.js?v=631"></script>
+<script src="js/39-mod-tab-hide.js?v=375"></script>
+<script src="js/40-mod-activity-archive.js?v=375"></script>
+<script src="js/40b-create-popup.js?v=375"></script>
+<script src="js/41-mod-stock-movement-entry.js?v=597"></script>
+<script src="js/42-mod-relogin-button.js?v=375"></script>
+<script src="js/43-mod-project-progress.js?v=375"></script>
+<script src="js/44-mod-fleet-management.js?v=375"></script>
+<script src="js/45-mod-whs-movements-fefo.js?v=597"></script>
+<script src="js/45c-pick-transit.js?v=375"></script>
+<script src="js/45a-combobox.js?v=464"></script>
+<script src="js/45d-pallet-relocation.js?v=375"></script>
+<script src="js/45f-receipt-import.js?v=384"></script>
+<script src="js/46-mod-rmpm-inventory.js?v=399"></script>
+<script src="js/46b-rmpm-mobile.js?v=375"></script>
+<script src="js/47-foc-release-voucher.js?v=375"></script>
+<script src="js/47b-foc-stock-link.js?v=375"></script>
+<script src="js/48-list-analytics.js?v=605"></script>
+<script src="js/49-side-panel-batch-allocation-tabs.js?v=611"></script>
+<script src="js/50-logistics-ready-plan.js?v=375"></script>
+<script src="js/51-location-scope.js?v=583"></script>
+<script src="js/52-title-profiles.js?v=375"></script>
+<script src="js/52a-nav-central.js?v=611"></script>
+<script src="js/52b-brand-central.js?v=375"></script>
+<script src="js/53-rack-locations.js?v=396"></script>
+<script src="js/55-central-config.js?v=375"></script>
+<script src="js/58-session-renew.js?v=605"></script>
+<script src="js/59-mod-warehouse-3d.js?v=610"></script>
+<script src="js/59b-wh3d-rack-setup.js?v=375"></script>
+<script src="js/59h-wh3d-designer.js?v=610"></script>
+<script src="js/59d-rack-labels.js?v=375"></script>
+<script src="js/59e-rack-print-page.js?v=375"></script>
+<script src="js/59e-wh-overview.js?v=491"></script>
+<script src="js/59f-consolidated-inventory.js?v=375"></script>
+<script src="js/59c-wh3d-picks-link.js?v=375"></script>
+<script src="js/60-update-check.js?v=633"></script>
+<script src="js/56-mod-equipment-workshop.js?v=375"></script>
+<script src="js/61-col-tools.js?v=375"></script>
+<script src="js/62-mod-rack-condition.js?v=612"></script>
+<script src="js/62b-whs-inspection.js?v=375"></script>
+<script src="js/63-mod-ot-recovery.js?v=594"></script>
+<script src="js/64-smv-mobile.js?v=375"></script>
+<script src="js/65-select-search.js?v=490"></script>
+<script src="js/66-orbit-brand.js?v=468"></script>
+<script src="js/67-rack-balance.js?v=375"></script>
+<script src="js/68-movement-report.js?v=375"></script>
+<script src="js/68-whs-utilization.js?v=375"></script>
+<script src="js/68b-whs-daily-temp-dashboards.js?v=583"></script>
+<script src="js/69-progress-popup.js?v=375"></script>
+<script src="js/70-chart-motion.js?v=375"></script>
+<script src="js/71-mobile-app.js?v=633"></script>
+<script src="js/72-mgw-shared-utilization.js?v=375"></script>
+<script src="js/73-fd-weekly-transfer.js?v=375"></script>
+<script src="js/75-driver-compliance.js?v=376"></script>
+<script src="js/74-popup-front.js?v=375"></script>
+<script src="js/76-batch-code.js?v=375"></script>
+<script src="js/77-admin-console.js?v=629"></script>
+<script src="js/78-master-data.js?v=583"></script>
+<script src="js/79-mobile-suite.js?v=375"></script>
+<script src="js/79a-mobile-fleet.js?v=375"></script>
+<script src="js/79b-mobile-stock.js?v=375"></script>
+<script src="js/79g-camera-count.js?v=633"></script>
+<script src="js/79c-mobile-people.js?v=375"></script>
+<script src="js/79d-lcd-reader.js?v=375"></script>
+<script src="js/79e-mobile-connection.js?v=375"></script>
+<script src="js/80-install-app.js?v=375"></script>
+<script src="js/79f-mobile-projects.js?v=375"></script>
+<script src="js/99-boot.js?v=375"></script>
+<script src="js/102-security.js?v=628"></script>
+<script src="js/103-login-bg.js?v=606"></script>
+<script src="js/82-movement-guard.js?v=375"></script>
+<script src="js/83-division-dash.js?v=450"></script>
+<script src="js/84-section-dashboards.js?v=595"></script>
+<script src="js/85-page-heroes.js?v=450"></script>
+<script src="js/87-actions-group.js?v=595"></script>
+<script src="js/88-dock-reports.js?v=393"></script>
+<script src="js/89-win-ctl.js?v=472"></script>
+<script src="js/90-secure-connection.js?v=401"></script>
+<script src="js/91-forklift-energy.js?v=404"></script>
+<script src="js/92-attendance-location-scope.js?v=409"></script>
+<script src="js/93-production-daily.js?v=615"></script>
+<script src="js/94-team-tasks.js?v=510"></script>
+<script src="js/95-ai-report.js?v=461"></script>
+<script src="js/96-driver-checklist.js?v=466"></script>
+<script src="js/97-demand-plan.js?v=510"></script>
+<script src="js/97b-attendance-employees.js?v=594"></script>
+<script src="js/97c-gallon5.js?v=605"></script>
+<script src="js/97d-rmpm-analysis.js?v=583"></script>
+<script src="js/105-nav-looks.js?v=629"></script>
+<script src="js/98-whats-new.js?v=633"></script>
+<script src="js/98g-section-toggle.js?v=583"></script>
+<script src="js/98h-hover-contrast.js?v=583"></script>
+<script src="js/86-upload-duplicates.js?v=375"></script>
+<script src="js/87-trips-store.js?v=503"></script>
 <script>
 /* load check: shows a clear message when the css / js folders were not found (wrong upload or not opened through GitHub Pages) */
 window.addEventListener('load', function () { setTimeout(function () {
