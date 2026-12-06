@@ -33,7 +33,9 @@ function spUpShow(b) {
   if (!bad) setTimeout(close, 12000); const bt = ov.querySelector('[data-ok]'); if (bt) bt.focus();
 }
 async function createItem(siteId, listId, fields, token) {
-  spUp.n++; const raw = fields; fields = spCoerceFields(listId, fields);
+  spUp.n++; try { if (window.UOMC && UOMC.stamp) fields = await UOMC.stamp(siteId, listId, fields, token); } catch (e) {}   /* stock movements: pieces per pallet + pallets at the time of the entry */
+  if (window.MOVGUARD) fields = await MOVGUARD.check(siteId, listId, fields, token, false);   /* 📍 no stock movement without rack code, location and pallet position */
+  const raw = fields; fields = spCoerceFields(listId, fields);
   try {
     const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listId}/items`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -44,6 +46,7 @@ async function createItem(siteId, listId, fields, token) {
   } catch (e) { spUpNote(listId, false); throw e; } finally { spUp.n--; }
 }
 async function updateItem(siteId, listId, itemId, fields, token) {
+  if (window.MOVGUARD) fields = await MOVGUARD.check(siteId, listId, fields, token, true);
   const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listId}/items/${itemId}/fields`, {
     method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(fields),
@@ -58,7 +61,7 @@ async function deleteItem(siteId, listId, itemId, token) {
   if (!r.ok && r.status !== 204) { let e; try { e = await r.text(); } catch { e = r.statusText; } throw new Error(`HTTP ${r.status}: ${e}`); }
 }
 async function fetchAllItems(siteId, listId, token, onProgress) {
-  const items = []; let url = `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listId}/items?$expand=fields&$top=200`;
+  const items = []; let url = `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listId}/items?$expand=fields&$top=999`;
   while (url) {
     const r = await fetchWithRetry(url, { headers: { Authorization: `Bearer ${token}` } }, 'fetch items');
     if (!r.ok) { let e; try { e = await r.text(); } catch { e = r.statusText; } throw new Error(`Item fetch failed (${r.status}): ${e}`); }
@@ -466,3 +469,10 @@ function attachFieldSuggestions(inputEl, fieldName, poolOverride, listNameArg) {
   });
 }
 
+
+/* Fast read of a big transaction list: only the rows from `since` (YYYY-MM-DD) on, filtered by SharePoint on the date column; if that is not possible (column missing / list over the threshold) the whole list is read. Returns { items, win } — win = the window start that was really applied ('' = whole list). */
+async function fetchWindowItems(siteId, listId, token, dateCol, since, onProgress) {
+  try { const cols = await fetchColumns(siteId, listId, token), nzs = x => String(x || '').toLowerCase().replace(/_x0020_/g, '').replace(/[^a-z0-9]/g, ''), c = cols.find(x => nzs(x.name) === nzs(dateCol)); if (!c) throw new Error('no ' + dateCol + ' column');
+    const items = await exp_fetchFilteredItems(siteId, listId, token, `fields/${c.name} ge '${since}T00:00:00Z'`, onProgress); return { items, win: since }; }
+  catch (e) { console.warn('Date-filtered read failed, reading the whole list —', e.message); return { items: await fetchAllItems(siteId, listId, token, onProgress), win: '' }; }
+}

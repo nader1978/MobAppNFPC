@@ -8,9 +8,12 @@ function atRefresh(keepFilters) {
   PLQ('#atCount').textContent = has ? `${plF(atView().length)} of ${plF(at.rows.length)} records` : '';
   if (!has) { if (at.tab !== 'up') { at.tab = 'up'; atTabsRender(); } }
   document.querySelectorAll('#view-att .at-pane').forEach(p => p.style.display = p.dataset.p === at.tab ? '' : 'none'); if (at.tab !== 'up') PLQ('#atFilterCard').style.display = has ? '' : 'none';
+  const atPop = !!(window.DSTAGE && has && at.tab !== 'dash'); if (window.DSTAGE) { const V = document.querySelector('#view-att'), dp = V && V.querySelector('.at-pane[data-p="dash"]'); if (atPop && dp) dp.style.display = '';
+    try { DSTAGE.move(V, { div: 'att', dashEl: has ? dp : null, open: atPop, nodes: atPop ? [at.tab !== 'up' ? document.querySelector('#atFilterCard') : null, V.querySelector('.at-pane[data-p="' + at.tab + '"]')] : [], title: (AT_TABS.find(t => t[0] === at.tab) || [, ''])[1], heroExtra: plF(new Set(at.rows.map(r => r.id)).size) + ' employee(s)', onClose: () => { at.tab = 'dash'; atRefresh(true); } }); } catch (e) { console.error(e); } }
   if (!has) { PLQ('#atUpInfo').textContent = ''; return; }
   PLQ('#atUpInfo').innerHTML = `Loaded: <strong>${plF(at.rows.length)}</strong> records · <strong>${new Set(at.rows.map(r => r.id)).size}</strong> employees · dates ${atDates().map(atDateLabel).join(', ')}.`;
   if (at.tab === 'dash') { atDashKpis(); atDrawGrid(PLQ('#atGrid'), AT_DEFS, { rows: () => atView() }); } else if (at.tab === 'cmp') cmRender(); else if (at.tab === 'ot') a2OtRender(); else if (at.tab === 'st') a2StRender(); else if (at.tab === 'ty') a2TyRender(); else if (at.tab === 'lk') a2LkRender(); else if (at.tab === 'pd') pdRender(); else if (at.tab === 'rec') rcRender(); else if (at.tab === 'oth') a2OthRender(); else if (at.tab === 'sw') a2SwRender(); else if (at.tab === 'kpi') kpRender();
+  if (atPop) { try { atDashKpis(); atDrawGrid(PLQ('#atGrid'), AT_DEFS, { rows: () => atView() }); } catch (e) { console.error(e); } }
 }
 function atTabsRender() { PLQ('#atTabs').innerHTML = AT_TABS.map(t => `<button type="button" data-t="${t[0]}" class="${at.tab === t[0] ? 'on' : ''}" ${t[0] !== 'up' && !at.rows.length ? 'disabled style="opacity:.45"' : ''}>${t[1]}</button>`).join(''); }
 
@@ -56,7 +59,7 @@ async function atSpSync(quiet) {
   const c = atSpCfg(); if (!c.on || !atSpOk() || atSpSync.busy) return; atSpSync.busy = true;
   try {
     const m = await atSpRemote();
-    if (!m) { if (at.rows.length) await atSpAuto(); return; }
+    if (!m) { if (at.rows.length) atSpMsg('No SharePoint copy yet — press “Save to SharePoint now” to share the attendance of this browser.', ''); return; }
     if (m.mod === c.mod && at.rows.length) return;
     if (!at.rows.length || (c.mod && m.mod !== c.mod)) { atSpMsg('Loading the attendance data from SharePoint…'); const n = await atSpLoad(m); if (at.tab === 'up') at.tab = 'dash'; atSpMsg(`✓ Loaded ${plF(n)} record(s) from SharePoint (saved ${new Date(m.mod).toLocaleString('en-GB')}).`, 'ok'); if (!quiet) sectionToast('Attendance data loaded from SharePoint.', 'success'); atRefresh(); }
     else atSpMsg('A SharePoint copy exists (' + new Date(m.mod).toLocaleString('en-GB') + ') but this browser already has data — use “Load from SharePoint” to replace it, or “Save to SharePoint now” to overwrite the copy.', '');
@@ -73,10 +76,18 @@ function atSpInit() {
 async function atUpload(file) {
   const msg = PLQ('#atUpMsg'); msg.className = 'status-msg'; msg.textContent = 'Reading “' + file.name + '”…';
   try {
-    const P = await atReadFile(file), mode = PLQ('#atMode').value; let added = 0, upd = 0;
+    const P = await atReadFile(file); let mode = PLQ('#atMode').value, added = 0, upd = 0, removed = 0;
+    /* ⚠ the file repeats dates that are already loaded → ask: append (add / update) or overwrite those dates */
+    if (mode !== 'replace' && at.rows.length && window.UPDUP) { const have = new Set(at.rows.map(r => r.date)), fd = [...new Set(P.rows.map(r => r.date))].sort(), dup = fd.filter(d => have.has(d));
+      if (dup.length) { const nOld = at.rows.filter(r => dup.includes(r.date)).length, nNew = P.rows.filter(r => dup.includes(r.date)).length, lab = d => { try { return atDateLabel(d); } catch (e) { return d; } };
+        const ch = await UPDUP.ask({ title: 'This file has dates that are already uploaded', sub: file.name + ' · ' + dup.length + ' of ' + fd.length + ' date(s) already loaded',
+          what: `<p style="margin:0"><b>${dup.length}</b> date(s) in the file are already in the attendance data — <b>${plF(nOld)}</b> record(s) loaded now, <b>${plF(nNew)}</b> in the file for those dates.</p>`, sample: dup.map(lab),
+          labels: { append: ['➕', 'Append / update', 'Keep the loaded records; add the new employees and update the ones that are in the file (match on date + employee)'], overwrite: ['♻', 'Overwrite these dates', 'Remove every loaded record of these ' + dup.length + ' date(s), then load the file’s records for them'] } });
+        if (ch === 'cancel') { msg.className = 'status-msg'; msg.textContent = 'Upload cancelled — nothing changed.'; return; }
+        if (ch === 'overwrite') { const D = new Set(dup), before = at.rows.length; at.rows = at.rows.filter(r => !D.has(r.date)); removed = before - at.rows.length; at._ovDates = D; window.__opNoAsk = Date.now() + 10 * 60000; } } }
     if (mode === 'replace') { at.rows = P.rows; added = P.rows.length; } else { const idx = new Map(at.rows.map((r, i) => [r.date + '|' + atKey(r.id), i])); P.rows.forEach(r => { const k = r.date + '|' + atKey(r.id); if (idx.has(k)) { at.rows[idx.get(k)] = r; upd++; } else { at.rows.push(r); idx.set(k, at.rows.length - 1); added++; } }); }
     at.file = file.name; at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; at.sort = { cm: null, rc: null }; at.cmRes = ''; atSave(); atSpAuto(P.rows);
-    msg.className = 'status-msg ok'; msg.textContent = `✓ ${plF(added)} record(s) added${upd ? `, ${plF(upd)} updated` : ''}${P.skipped ? ` · ${P.skipped} non-data row(s) skipped (totals / blanks)` : ''}.`;
+    msg.className = 'status-msg ok'; msg.textContent = `✓ ${removed ? plF(removed) + ' old record(s) of the repeated dates replaced · ' : ''}${plF(added)} record(s) added${upd ? `, ${plF(upd)} updated` : ''}${P.skipped ? ` · ${P.skipped} non-data row(s) skipped (totals / blanks)` : ''}.`;
     addActivity('upload', 'Attendance report loaded: ' + file.name); if (typeof a2AfterUpload === 'function') { try { a2AfterUpload(msg); } catch (e2) { console.error(e2); } } at.tab = 'dash'; atRefresh();
   } catch (e) { msg.className = 'status-msg err'; msg.textContent = '✘ ' + e.message; }
 }
@@ -316,29 +327,43 @@ function lulJudge(items) {
   items.forEach(it => { const f = it.fields || {}, keys = lulUserKeys(f, c.user); let tier = -1; for (let i = 0; i < ids.length && tier < 0; i++) if (keys.some(k => lulVals(f[k]).some(v => String(v).trim().toLowerCase() === ids[i]))) tier = i;
     if (tier >= 0) { const ak = lulAllowKey(f, c.allow); M.push({ f, tier, ak, allow: ak ? lulTrue(f[ak]) : false, hasCol: !!ak, raw: ak ? lulVals(f[ak]).join('/') || '(empty)' : '(no column)' }); } });
   if (!M.length) return { found: false, allowed: false, ids };
-  const t = Math.min(...M.map(h => h.tier)), hits = M.filter(h => h.tier === t), detail = 'Matched on “' + ids[t] + '” — ' + hits.length + ' row(s), ' + c.allow + ' = ' + hits.map(h => h.raw).join(' , ');
+  const t = Math.min(...M.map(h => h.tier)); let hits = M.filter(h => h.tier === t);
+  /* two users can share one e-mail (e.g. Gamal.M and Gamal.L): when several rows match, the signed-in USER NAME decides which row is his — never the first row of the shared e-mail */
+  { const un = currentUser && !currentUser.builtin ? String(currentUser.username || '').trim().toLowerCase() : ''; if (un && hits.length > 1) { const own = hits.filter(h => lulUserKeys(h.f, c.user).some(k => lulVals(h.f[k]).some(v => String(v).trim().toLowerCase() === un))); if (own.length) hits = own; } }
+  const detail = 'Matched on “' + ids[t] + '” — ' + hits.length + ' row(s), ' + c.allow + ' = ' + hits.map(h => h.raw).join(' , ');
   if (!hits.some(h => h.hasCol)) return { found: true, allowed: false, noCol: true, ids, detail };
   return { found: true, allowed: hits.some(h => h.allow), ids, detail, f: (hits.find(h => h.allow) || hits[0]).f };
 }
 async function lulSha(t) { return sha256(t); }
+const lulClean = x => String(x == null ? '' : x).normalize('NFKC').replace(/[​-‏‪-‮⁠﻿]/g, '');
+const lulDigits = x => String(x).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6f0);
 async function lulLogin(username, password) {
-  const c = lulCfg(), un = String(username || '').trim().toLowerCase(), bad = { state: 'bad', msg: 'Invalid username or password.' };
-  const r = await lulFetch(); if (r.state !== 'ok') return { state: 'unreach', msg: r.msg || r.state };
-  const rows = r.items.filter(it => { const f = it.fields || {}; return lulUserKeys(f, c.user).some(k => lulVals(f[k]).some(v => String(v).trim().toLowerCase() === un)); });
-  if (!rows.length) return bad;
-  let ok = false, off = false, role = '', email = '', name = '', prof = null;
-  for (const it of rows) { const f = it.fields || {}, pk = lulAllowKey(f, c.pw); if (!pk) continue; const stored = String(lulVals(f[pk])[0] || '').trim(); if (!stored) continue;
-    const pass = /^[a-f0-9]{64}$/i.test(stored) ? (await lulSha(password)).toLowerCase() === stored.toLowerCase() : stored === password; if (!pass) continue;
+  /* build 374: a correct user is never refused for a technical reason — see the notes inline */
+  const c = lulCfg(), un = lulClean(username).trim().toLowerCase(), bad = { state: 'bad', msg: 'Invalid username or password.' };
+  let r = await lulFetch();
+  if (r.state !== 'ok') { try { if (await ms_signIn(false)) r = await lulFetch(); } catch (e) {} }          /* 1) renew the Microsoft token quietly */
+  if (r.state !== 'ok') { try { if (await ms_signIn(true)) r = await lulFetch(); } catch (e) {} }           /* 2) the sign-in click itself may open the Microsoft window once */
+  if (r.state !== 'ok') return { state: 'unreach', msg: r.msg || r.state };                                 /* never "invalid password" when SharePoint was not read */
+  const vals = it => { const f = it.fields || {}; return lulUserKeys(f, c.user).flatMap(k => lulVals(f[k])).map(v => lulClean(v).trim().toLowerCase()).filter(Boolean); };
+  let rows = r.items.filter(it => vals(it).includes(un));
+  if (!rows.length) { const nu = lulNorm(un); rows = r.items.filter(it => vals(it).some(v => v.split('@')[0] === un || (nu.length >= 3 && (lulNorm(v) === nu || lulNorm(v.split('@')[0]) === nu)))); }   /* e-mail without the domain, dots / spaces / case */
+  if (!rows.length) return { ...bad, why: 'no row in ' + c.list + ' matches this username' };
+  const pw0 = lulClean(password), cands = [...new Set([String(password), pw0, pw0.trim(), lulDigits(pw0).trim()])].filter(x => x !== '');
+  const numEq = (a, b) => /^-?[\d.,]+$/.test(a) && /^-?[\d.,]+$/.test(b) && Number(a.replace(/,/g, '')) === Number(b.replace(/,/g, ''));
+  let ok = false, off = false, role = '', email = '', name = '', prof = null, via = '';
+  for (const it of rows) { const f = it.fields || {}, pk = lulAllowKey(f, c.pw); if (!pk) continue; const stored = lulClean(lulVals(f[pk])[0] || '').trim(); if (!stored) continue;
+    let pass = false; if (/^[a-f0-9]{64}$/i.test(stored)) { for (const cd of cands) if ((await lulSha(cd)).toLowerCase() === stored.toLowerCase()) { pass = true; break; } } else pass = cands.some(cd => cd === stored || cd.trim() === stored || numEq(cd.trim(), stored)); if (!pass) continue;
     const ak = lulAllowKey(f, c.allow); if (ak && !lulTrue(f[ak])) { off = true; continue; } if (!ak) { off = true; continue; }
-    ok = true; const rk = lulAllowKey(f, c.role); role = rk ? String(lulVals(f[rk])[0] || '').trim().toLowerCase() : ''; const ek = Object.keys(f).find(k => /^e-?mail$|^email|mail$/i.test(k)); email = ek ? String(lulVals(f[ek])[0] || '') : ''; const nk = Object.keys(f).find(k => /display ?name|fullname|^name$/i.test(k)); name = nk ? String(lulVals(f[nk])[0] || '') : ''; try { prof = locProfile(f); } catch (e) {} break; }
-  if (!ok) return off ? { state: 'off', msg: 'Your account is deactivated. Please contact the administrator.' } : bad;
+    ok = true; try { const col = lulUserKeys(f, c.user).find(k => lulVals(f[k]).some(v => lulClean(v).trim().toLowerCase() === un)) || lulUserKeys(f, c.user).find(k => lulVals(f[k]).some(v => { const t = lulClean(v).trim().toLowerCase(); return t.split('@')[0] === un || lulNorm(t) === lulNorm(un) || lulNorm(t.split('@')[0]) === lulNorm(un); })), uk = lulUserKeys(f, c.user).find(k => /^(user ?name|login|title)$/i.test(k)); via = 'LoginUserList row #' + (it.id || '?') + ' · typed text found in column “' + (col || '?') + '” = “' + (col ? lulVals(f[col])[0] : '') + '”' + (uk && uk !== col ? ' · Username column = “' + lulVals(f[uk])[0] + '”' : ''); } catch (e) {} const rk = lulAllowKey(f, c.role); role = rk ? String(lulVals(f[rk])[0] || '').trim().toLowerCase() : ''; const ek = Object.keys(f).find(k => /^e-?mail$|^email|mail$/i.test(k)); email = ek ? String(lulVals(f[ek])[0] || '') : ''; const nk = Object.keys(f).find(k => /display ?name|fullname|^name$/i.test(k)); name = nk ? String(lulVals(f[nk])[0] || '') : ''; try { prof = locProfile(f); } catch (e) {} break; }
+  if (!ok) return off ? { state: 'off', msg: 'Your account is deactivated. Please contact the administrator.', why: 'password right but ' + c.allow + ' is not Yes' } : { ...bad, why: rows.length + ' row(s) found for the username, but the password did not match' + (rows.some(it => { const f = it.fields || {}, pk = lulAllowKey(f, c.pw); return !pk || !String(lulVals(f[pk])[0] || '').trim(); }) ? ' (a row has no ' + c.pw + ' value)' : '') };
   if (!['viewer', 'operator', 'admin'].includes(role)) role = 'operator';
   let u = findUser(username);
   if (u && u.builtin) { return { state: 'ok', user: u }; }
   if (!u) { u = { id: uid(), username: String(username).trim(), displayName: name || String(username).trim(), role, salt: '', hash: '', email, managerEmail: '', mustChangePassword: false, allowedLists: [], editableLists: [], createdAt: Date.now(), lastLogin: null, fromSP: true }; users.list.push(u); }
   else { u.role = role; if (email && !u.email) u.email = email; if (name && !u.displayName) u.displayName = name; u.fromSP = true; }
   if (prof) Object.assign(u, prof);
-  u.lastLogin = Date.now(); saveUsers(); return { state: 'ok', user: u };
+  try { u.cSalt = randomSalt(); u.cHash = await hashPassword(password, u.cSalt); u.cAt = Date.now(); } catch (e) {}   /* proves this password for up to 14 days if SharePoint is unreachable */
+  u.lastLogin = Date.now(); saveUsers(); return { state: 'ok', user: u, via };
 }
 function lulLockEl() {
   let el = document.querySelector('#lulLock'); if (el) return el; el = document.createElement('div'); el.id = 'lulLock';
@@ -421,10 +446,19 @@ const BRAND_ORIG = { name: 'ORBIT', tag: 'Operations · Racks · Batches · Inve
     document.querySelectorAll('[data-brand="logo"]').forEach((e, i) => { const lg = !!e.closest('.login-brand'), orig = lg ? BRAND_ORIG.logoLogin : BRAND_ORIG.logoSide, pic = lg ? c.img : (c.imgDark || c.img); if (pic) { e.innerHTML = '<img alt="" src="' + esc(pic) + '" style="width:100%;height:100%;object-fit:contain;border-radius:inherit">'; e.style.background = 'transparent'; e.style.padding = '0'; e.style.boxShadow = 'none'; } else { e.textContent = c.logo || orig; e.style.background = ''; e.style.padding = ''; } });
     document.title = name === 'ORBIT' ? 'ORBIT — NFPC Operations Platform' : 'ORBIT · ' + name; coShow(c); sbApply(c.sb); favApply(c); radApply(c.rad);
   }
+  let radOn = false, radT = 0;
+  /* tag the box of any other full-screen overlay so it takes the corner setting too */
+  function radTag() { if (!radOn || !document.body) return; Array.from(document.body.children).forEach(ov => { try { if (!(ov instanceof HTMLElement) || /^(SCRIPT|STYLE|LINK)$/.test(ov.tagName) || getComputedStyle(ov).position !== 'fixed') return;
+    const b = Array.from(ov.children).find(c => c instanceof HTMLElement && !/^(SCRIPT|STYLE)$/.test(c.tagName) && c.offsetWidth > 120 && c.offsetHeight > 80 && getComputedStyle(c).position !== 'fixed'); if (!b) return;
+    b.classList.toggle('rad-pop', b.offsetWidth < innerWidth - 6 || b.offsetHeight < innerHeight - 6); } catch (e) {} }); }
+  try { new MutationObserver(() => { if (radT || !radOn) return; radT = setTimeout(() => { radT = 0; radTag(); }, 200); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] }); } catch (e) {}
   function radApply(v) {
     let st = document.querySelector('#radCss'); if (!st) { st = document.createElement('style'); st.id = 'radCss'; document.head.appendChild(st); }
-    const n = v === '' || v == null ? NaN : parseInt(v, 10); if (!isFinite(n) || n < 0) { st.textContent = ''; return; } const r = Math.min(40, n), i = Math.round(r * .75), P = 'html body ';
-    st.textContent = P + '.card,' + P + '.pl-card,' + P + '.mdl-box,' + P + '.fd-modal>.card,' + P + '#fdTripModal>.card,' + P + '#mdpRtModal>.card,' + P + '[data-mdl].mdl-win,' + P + '#tblExpandOverlay.te-win,' + P + '.login-box,' + P + '.login-card{border-radius:' + r + 'px!important}'
+    const n = v === '' || v == null ? NaN : parseInt(v, 10); if (!isFinite(n) || n < 0) { st.textContent = ''; radOn = false; return; } const r = Math.min(40, n), i = Math.round(r * .75), P = 'html body '; radOn = true; radTag();
+    /* every pop-up window follows the same administrator corner setting */
+    st.textContent = P + '.dst-win,' + P + '.sdb-dw:not(.sdb-max),' + P + '.sdb-rw,' + P + '.sdb-mw,' + P + '#gdModal .gd-card,' + P + '.ud,' + P + '#orbAlert .oa-c,' + P + '#uomEd .ue-c,' + P + '#spUpConf>div,' + P + '.rad-pop,' + P + '[role="dialog"]:not(.mdl-full){border-radius:' + r + 'px!important}'
+      + P + '#gdModal.gd-max .gd-card,' + P + '.sdb-max{border-radius:0!important}'
+      + P + '.card,' + P + '.pl-card,' + P + '.mdl-box,' + P + '.fd-modal>.card,' + P + '#fdTripModal>.card,' + P + '#mdpRtModal>.card,' + P + '[data-mdl].mdl-win,' + P + '#tblExpandOverlay.te-win,' + P + '.login-box,' + P + '.login-card{border-radius:' + r + 'px!important}'
       + P + '.tm-card,' + P + '.tm-k,' + P + '.pl-kpi,' + P + '.target-card,' + P + '.schedule-card,' + P + '.profile-card{border-radius:' + i + 'px!important}'
       + P + '.fd-modal.fd-max>.card,' + P + '#fdTripModal.fd-max>.card,' + P + '#mdpRtModal.fd-max>.card,' + P + '.mdl-box.mdl-full,' + P + '[data-mdl].mdl-full,' + P + '.pl-card.pl-full{border-radius:0!important}';
   }
@@ -517,9 +551,17 @@ async function atListRead(C, say, keysOnly) {
   const out = []; let url = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items?$top=999&$expand=fields` + (keysOnly ? '($select=Title)' : '');
   while (url) { const r = await fetchWithRetry(url, { headers: atListHdr(C.token) }, 'read attendance list'); if (!r.ok) throw await atSpErr(r); const d = await r.json(); (d.value || []).forEach(x => out.push({ id: x.id, f: x.fields || {} })); url = d['@odata.nextLink']; if (say) say(out.length); } return out;
 }
-async function atListRemoteMod(C) {
-  try { const r = await fetchWithRetry(`https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}/items?$top=1&$orderby=lastModifiedDateTime desc&$select=id`, { headers: atListHdr(C.token) }, 'check attendance list'); if (!r.ok) return null; const d = await r.json(); return d.value && d.value[0] ? (d.value[0].lastModifiedDateTime || '') : ''; } catch (e) { return null; }
+async function atListRemoteMod(C) {   /* '' = the list is really empty · null = could not tell · else the time of the last change */
+  try { const H = { headers: atListHdr(C.token) }, base = `https://graph.microsoft.com/v1.0/sites/${C.ids.siteId}/lists/${C.ids.listId}`;
+    let url = base + '/items?$top=1&$select=id', any = false, n = 0;
+    while (url && !any && n++ < 6) { const r = await fetchWithRetry(url, H, 'check attendance list'); if (!r.ok) return null; const d = await r.json(); any = !!(d.value && d.value.length); url = d['@odata.nextLink']; }
+    if (!any && url) return null; if (!any) return '';
+    const r2 = await fetchWithRetry(base + '?$select=lastModifiedDateTime', H, 'check attendance list'); if (!r2.ok) return null; return (await r2.json()).lastModifiedDateTime || null;
+  } catch (e) { return null; }
 }
+/* add rows into what this browser has (same date + employee → the newer copy wins) */
+function atMergeRows(rows) { const idx = new Map(at.rows.map((r, i) => [atLKey(r), i])); let add = 0, upd = 0;
+  rows.forEach(r => { const k = atLKey(r); if (idx.has(k)) { at.rows[idx.get(k)] = r; upd++; } else { at.rows.push(r); idx.set(k, at.rows.length - 1); add++; } }); return { add, upd }; }
 async function atListBatch(C, ops, say) {
   const fail = [], made = new Map(), root = 'https://graph.microsoft.com/v1.0/', S = C.ids.siteId, L = C.ids.listId; let done = 0;
   for (let i = 0; i < ops.length; i += 20) {
@@ -537,13 +579,18 @@ async function atListBatch(C, ops, say) {
 }
 async function atListSave(R) {
   const C = await atListCtx(), say = (n, t) => atSpMsg(t ? `Saving to SharePoint… ${plF(n)} of ${plF(t)}` : `Reading the keys already in the list… ${plF(n)}`);
-  const have = new Map((await atListRead(C, n => say(n), true)).map(x => [String(x.f.Title || ''), x.id])), ops = R.map(r => { const f = atRowFields(r, have.has(atLKey(r))), id = have.get(atLKey(r)); return id ? { id, f } : { f }; });
+  const ov = at._ovDates, RD = await atListRead(C, n => say(n), !(ov && ov.size)), gone = new Set(); at._ovDates = null;
+  const dOf = v => window.UPDUP ? UPDUP.dayOf(v) : String(v || '').slice(0, 10);
+  if (ov && ov.size) { const keep = new Set(R.map(atLKey)), del = RD.filter(x => ov.has(dOf(x.f.Att_Date)) && !keep.has(String(x.f.Title || ''))); let n = 0;
+    for (const x of del) { try { await deleteItem(C.ids.siteId, C.ids.listId, x.id, C.token); gone.add(x.id); n++; atSpMsg(`Overwrite: removing old records of the repeated dates… ${n} / ${del.length}`); } catch (e) {} } }
+  const have = new Map(RD.filter(x => !gone.has(x.id)).map(x => [String(x.f.Title || ''), x.id])), ops = R.map(r => { const f = atRowFields(r, have.has(atLKey(r))), id = have.get(atLKey(r)); return id ? { id, f } : { f }; });
   const x = await atListBatch(C, ops, say); if (x.fail.length) throw new Error(plF(x.fail.length) + ' row(s) were refused, e.g. ' + x.fail.slice(0, 2).join(' · '));
   const mod = await atListRemoteMod(C); atSpCfgSave({ mod: mod || '' }); return { n: R.length, created: x.made.size, updated: R.length - x.made.size };
 }
 async function atListLoad(C) {
   C = C || await atListCtx(); const items = await atListRead(C, n => atSpMsg('Reading the attendance list… ' + plF(n))), rows = items.map(x => x.f).filter(f => f.Att_Date && f.Emp_No).map(atFieldsRow);
-  at.rows = rows; at.file = 'SharePoint list ' + atListName(); at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; atSave(); atSpCfgSave({ mod: (await atListRemoteMod(C)) || '' }); a2Bump(); return rows.length;
+  const rr = rows.map(atIndex); if (at.rows.length) atMergeRows(rr); else at.rows = rr;
+  at.file = 'SharePoint list ' + atListName(); at.loaded = new Date().toLocaleString('en-GB'); at.f = {}; at.q = []; atSave(); atSpCfgSave({ mod: (await atListRemoteMod(C)) || '' }); a2Bump(); return rows.length;
 }
 const _atSpAutoFile = atSpAuto, _atSpSyncFile = atSpSync;
 atSpAuto = async function (rows) {
@@ -555,13 +602,14 @@ atSpAuto = async function (rows) {
 };
 atSpSync = async function (quiet) {
   if (atSpCfg().mode === 'file') return _atSpSyncFile(quiet);
-  const c = atSpCfg(); if (!c.on || !atSpOk() || atSpSync.busy) return; atSpSync.busy = true;
+  const c = atSpCfg(); if (!atSpOk() || atSpSync.busy) return; atSpSync.busy = true;   /* reading the shared copy does not need "keep in SharePoint" — only saving does */
   try { const C = await atListCtx(), mod = await atListRemoteMod(C);
-    if (!at.rows.length) {
-      if (mod === '') { const m = await atSpRemote().catch(() => null); if (m) { atSpMsg('The list is empty — moving the data from the old JSON file into it…'); await atSpLoad(m); atRefresh(); await atSpAuto(); } return; }
-      atSpMsg('Loading the attendance data from SharePoint…'); const n = await atListLoad(C); if (at.tab === 'up') at.tab = 'dash'; atSpMsg(`✓ Loaded ${plF(n)} record(s) from the SharePoint list.`, 'ok'); if (!quiet) sectionToast('Attendance data loaded from SharePoint.', 'success'); atRefresh(); return; }
-    if (mod === '') { await atSpAuto(); return; }
-    if (mod && c.mod && mod !== c.mod) { atSpMsg('Someone saved newer attendance data — loading it…'); const n = await atListLoad(C); atSpMsg(`✓ Loaded ${plF(n)} record(s) from the SharePoint list.`, 'ok'); atRefresh(); }
+    if (mod === null) { atSpMsg('Could not check the SharePoint list right now — use “Load from SharePoint” to read it.', ''); return; }
+    if (mod === '') { const m = await atSpRemote().catch(() => null); if (m && !at.rows.length) { atSpMsg('The list is empty — reading the old JSON file…'); await atSpLoad(m); atRefresh(); }
+      else atSpMsg(at.rows.length ? 'The SharePoint list is empty — press “Save to SharePoint now” to share the attendance of this browser.' : '', ''); return; }
+    if (!at.rows.length || mod !== c.mod) { const old = atDates().pop() || ''; atSpMsg('Loading the latest attendance from SharePoint…'); const n = await atListLoad(C), last = atDates().pop() || '';
+      if (at.tab === 'up') at.tab = 'dash'; atSpMsg(`✓ ${plF(n)} record(s) read from the SharePoint list — attendance now up to ${last ? atDateLabel(last) : '—'}.`, 'ok');
+      if (!quiet || last > old) sectionToast('Attendance loaded from SharePoint — up to ' + (last ? atDateLabel(last) : '—') + '.', 'success'); try { atRefresh(); } catch (e) {} }
   } catch (e) { atSpMsg('✘ SharePoint: ' + e.message, 'err'); } finally { atSpSync.busy = false; }
 };
 async function atListLoadBtn() {
@@ -573,3 +621,47 @@ function atListUi() {
   const tog = () => { const f = m.value === 'file'; document.querySelectorAll('.atsp-file').forEach(e => { e.style.display = f ? '' : 'none'; }); document.querySelectorAll('.atsp-list').forEach(e => { e.style.display = f ? 'none' : ''; }); }; tog();
   m.addEventListener('change', () => { atSpCfgSave({ mode: m.value, mod: '' }); tog(); if (q('#atSpOn').checked) atSpSync(); }); l.addEventListener('change', () => { atSpCfgSave({ list: l.value.trim() || 'Attendance_Data_tbl', mod: '' }); });
 }
+
+/* ============================================================
+   USERS & ROLES — 🔄 Refresh from SharePoint (admin): reads LoginUserList and
+   · adds every user that is in the list but not yet in ORBIT (e.g. recently added staff)
+   · refreshes name, e-mail, Location ID, access profile, warehouse, BU, region, line manager, job title of the existing ones
+   · marks users switched off in the list (Allow column = No) — passwords stay in SharePoint (sign-in checks the list)
+   ============================================================ */
+async function usrSpRefresh(btn) {
+  const quiet = btn === 'quiet'; if (quiet) btn = null;
+  if (!isAdmin()) { sectionToast('Only an admin can refresh the users from SharePoint.', 'warn'); return; }
+  const c = lulCfg(), old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = '⏳ Reading ' + c.list + '…'; }
+  try {
+    const r = await lulFetch(); if (r.state !== 'ok') throw new Error(r.state === 'notoken' ? 'sign in to SharePoint first (Re-login)' : r.state === 'nolist' ? 'the list “' + c.list + '” was not found' : (r.msg || r.state));
+    const pick = (f, re) => { const k = Object.keys(f).find(x => re.test(x)); return k == null ? '' : String(lulVals(f[k])[0] == null ? '' : lulVals(f[k])[0]).trim(); };
+    const by = new Map();
+    r.items.forEach(it => { const f = it.fields || {}, uk = c.user ? lulAllowKey(f, c.user) : null, un = String((uk ? lulVals(f[uk])[0] : '') || f.User_Name || f.UserName || f.Title || '').trim(); if (!un) return;
+      const ak = lulAllowKey(f, c.allow), on = ak ? lulTrue(f[ak]) : true, k = un.toLowerCase(), o = by.get(k); if (!o || (on && !o.on)) by.set(k, { un, f, on, created: f.Created || it.createdDateTime || '' }); });
+    let add = 0, upd = 0, off = 0; const added = [];
+    by.forEach(({ un, f, on, created }, k) => {
+      const name = pick(f, /^(employee_?name|display_?name|full_?name|name)$/i), email = pick(f, /^(e-?mail(_?id)?|mail)$/i), rk = lulAllowKey(f, c.role), role0 = rk ? String(lulVals(f[rk])[0] || '').trim().toLowerCase() : '';
+      let prof = {}; try { prof = locProfile(f); } catch (e) {}
+      let u = users.list.find(x => x.username.toLowerCase() === k) || (email ? users.list.find(x => x.email && x.email.toLowerCase() === email.toLowerCase() && !x.builtin && !by.has(x.username.toLowerCase())) : null);   /* same e-mail only joins an old local user — never merges two different User_Names of the list (e.g. Gamal.M and Gamal.L share one e-mail) */
+      if (u && u.builtin) return;
+      if (!u) { if (!on) return; u = { id: uid(), username: un, displayName: name || un, role: ['viewer', 'operator', 'admin'].includes(role0) ? role0 : 'operator', salt: '', hash: '', email, managerEmail: '', mustChangePassword: false, allowedLists: [], editableLists: [], createdAt: Date.parse(created) || Date.now(), lastLogin: null, fromSP: true }; users.list.push(u); add++; added.push(name || un); }
+      else { upd++; if (name) u.displayName = name; if (email) u.email = email; if (['viewer', 'operator', 'admin'].includes(role0)) u.role = role0; u.fromSP = true; }
+      Object.assign(u, prof); if (!on) off++; u.spOff = !on;
+      if (u.lineMngr && !u.managerEmail && typeof orbEmailOf === 'function') { const m = orbEmailOf(u.lineMngr); if (m) u.managerEmail = m; }
+    });
+    saveUsers(); try { if (currentUser && !currentUser.builtin) { const me = users.list.find(x => x.id === currentUser.id); if (me) { const { id, salt, hash, ...rest } = me; Object.assign(currentUser, rest); saveSession(); locBadge(); } } } catch (e) {}
+    renderUsersView(); if (!quiet || add) addActivity('auth', `Users refreshed from SharePoint ${c.list}: ${add} added, ${upd} updated, ${off} switched off`);
+    const L = [`➕ <b>${add}</b> new user(s) added${added.length ? ': ' + added.slice(0, 15).map(escapeHtml).join(', ') + (added.length > 15 ? ' …' : '') : ''}`, `✔ <b>${upd}</b> existing user(s) updated — name, e-mail, Location ID, profile …`, off ? `⛔ <b>${off}</b> user(s) are switched off in SharePoint (${escapeHtml(c.allow)} = No) — marked in the list` : ''].filter(Boolean);
+    const d = document.createElement('div'); d.id = 'usrSpDlg'; d.dataset.nohc = '1'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483200;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    d.innerHTML = `<div style="background:var(--card-bg,#fff);color:var(--text,#0f172a);border-radius:16px;width:min(520px,100%);box-shadow:0 30px 70px -20px rgba(15,23,42,.6);border-top:5px solid #16a34a;padding:18px 20px"><div style="font-weight:800;font-size:16px;margin-bottom:6px">🔄 Users refreshed from SharePoint</div><div style="font-size:13px;color:var(--gray-600,#64748b);margin-bottom:8px">${by.size} user(s) read from ${escapeHtml(c.list)}.</div><ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.7">${L.map(x => '<li>' + x + '</li>').join('')}</ul><div style="font-size:12.5px;color:var(--gray-600,#64748b);margin-top:8px">New users sign in with the user name and password of the SharePoint list.</div><div style="text-align:right;margin-top:12px"><button type="button" class="success">OK</button></div></div>`;
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('button')) d.remove(); }); if (!quiet) document.body.appendChild(d);
+  } catch (e) { if (!quiet) sectionToast('Could not refresh the users — ' + e.message, 'error'); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
+}
+function usrSpEnsure() {   /* the header may be rebuilt / cloned — make sure the button is there, and admin-only */
+  const ib = document.querySelector('#importUsersBtn'); if (!ib) return; let b = document.querySelector('#usrSpBtn');
+  if (!b) { b = document.createElement('button'); b.id = 'usrSpBtn'; b.type = 'button'; b.className = 'secondary small'; b.textContent = '🔄 Refresh from SharePoint'; b.title = 'Admin: read LoginUserList — add the users recently added there and refresh everybody\'s name, e-mail, Location ID and profile'; ib.insertAdjacentElement('afterend', b); }
+  const v = isAdmin() ? '' : 'none'; if (b.style.display !== v) b.style.display = v; }
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#usrSpBtn'); if (b && !b.disabled) { e.preventDefault(); usrSpRefresh(b); } });
+(function () { usrSpEnsure(); const r0 = window.renderUsersView; if (typeof r0 === 'function') window.renderUsersView = renderUsersView = function () { const x = r0.apply(this, arguments); try { usrSpEnsure(); } catch (e) {} return x; };
+  document.addEventListener('click', () => setTimeout(() => { try { usrSpEnsure(); } catch (e) {} }, 50), true); })();

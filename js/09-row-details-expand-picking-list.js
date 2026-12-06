@@ -7,8 +7,8 @@
   css.textContent = `table.gd-click tbody tr:not(.gd-skip) td{cursor:pointer;} table.gd-click tbody tr:hover td{background:rgba(37,99,235,.07);}
     .activity-item,.history-item{cursor:pointer;} .activity-item:hover,.history-item:hover{outline:1px solid var(--brand);}
     #gdModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100001;align-items:center;justify-content:center;padding:20px;}
-    #gdModal.gd-max .gd-card{max-width:96vw;height:94vh;max-height:94vh;} #gdModal .gd-card{background:var(--card);color:inherit;border-radius:10px;max-width:720px;width:100%;max-height:88vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);}
-    #gdModal table{width:100%;border-collapse:collapse;} #gdModal td,#gdModal th{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top;font-size:13px;word-break:break-word;}
+    #gdModal.gd-max .gd-card{max-width:96vw;height:94vh;max-height:94vh;} #gdModal .gd-card{background:var(--card);color:inherit;border-radius:10px;max-width:720px;width:100%;max-height:88vh;overflow:hidden;display:flex;flex-direction:column;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);}
+    #gdModal .gd-card>:first-child{flex:none}#gdModal #gdBody{flex:1 1 auto;min-height:0;overflow:auto}#gdModal table{width:100%;border-collapse:collapse;} #gdModal td,#gdModal th{border-bottom:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top;font-size:13px;word-break:break-word;}
     #gdModal td.gd-k{width:34%;color:var(--gray-500);font-weight:600;} #gdModal tr.gd-hit td{background:rgba(250,204,21,.18);} #gdModal pre{white-space:pre-wrap;word-break:break-word;font-size:13px;margin:0;font-family:inherit;}`;
   document.head.appendChild(css);
   const modal = document.createElement('div'); modal.id = 'gdModal';
@@ -18,7 +18,7 @@
   const INTERACTIVE = 'input,select,textarea,button,a,label,summary,[contenteditable],[data-action]';
   let cur = { rows: [], idx: 0, col: -1, headers: [], kind: 'table' };
   const txt = el => { const f = el.querySelector('input,select,textarea'); const v = f ? (f.type === 'checkbox' ? (f.checked ? 'Yes' : 'No') : f.value) : el.textContent; return String(v ?? '').replace(/\s+/g, ' ').trim(); };
-  const eligibleTable = t => t && !SKIP_TABLE.has(t.id) && !t.closest('.pl-card, #view-fdplan, #view-fdplan-upload, #view-fddemand, #view-roster, #view-brkplan, #view-locsign, #view-att, #view-otrules, #view-foc, #view-mgt, #view-mgw, #view-wh3d') && !t.classList.contains('map-table') && !t.closest('[id$="Modal"],#gdModal,.modal');
+  const eligibleTable = t => t && !SKIP_TABLE.has(t.id) && !t.closest('.pl-card, #view-fdplan, #view-fdplan-upload, #view-fddemand, #view-demandplan, #dmpDrill, #view-roster, #view-brkplan, #view-locsign, #view-att, #view-g5, #view-rpa, #view-otrules, #view-foc, #view-mgt, #view-mgw, #view-wh3d, #rsBox') && !t.classList.contains('map-table') && !t.closest('[id$="Modal"],#gdModal,.modal');
   function headersOf(t) { const hr = t.tHead && t.tHead.rows.length ? t.tHead.rows[t.tHead.rows.length - 1] : t.rows[0]; return hr ? Array.from(hr.cells).map(c => txt(c)) : []; }
   /* hide / show fields (remembered), hide-empty, search, maximise */
   const LSH = LS_BASE + '_gdhide', LSE = LS_BASE + '_gdhideempty', LSM = LS_BASE + '_gdmax';
@@ -38,7 +38,7 @@
     $('gdSave').style.display = cur.kind === 'item' ? '' : 'none';
     if (cur.kind === 'text') { $('gdTitle').textContent = cur.title; body.innerHTML = `<pre>${escapeHtml(cur.text)}</pre>`; $('gdPrev').style.visibility = $('gdNext').style.visibility = 'hidden'; modal.style.display = 'flex'; return; }
     if (cur.kind === 'table') { $('gdTitle').textContent = `Row ${cur.idx + 1} of ${cur.rows.length}`; $('gdPrev').style.visibility = cur.idx > 0 ? '' : 'hidden'; $('gdNext').style.visibility = cur.idx < cur.rows.length - 1 ? '' : 'hidden'; }
-    else if (cur.items && cur.items.length > 1) { $('gdTitle').textContent = `${cur.title} — ${cur.iidx + 1} of ${cur.items.length}`; $('gdPrev').style.visibility = cur.iidx > 0 ? '' : 'hidden'; $('gdNext').style.visibility = cur.iidx < cur.items.length - 1 ? '' : 'hidden'; }
+    else if (cur.items && cur.items.length > 1) { $('gdTitle').textContent = `${escapeHtml(cur.title)} — ${cur.iidx + 1} of ${cur.items.length}`; $('gdPrev').style.visibility = cur.iidx > 0 ? '' : 'hidden'; $('gdNext').style.visibility = cur.iidx < cur.items.length - 1 ? '' : 'hidden'; }
     else { $('gdTitle').textContent = cur.title; $('gdPrev').style.visibility = $('gdNext').style.visibility = 'hidden'; }
     const hkey = cur.kind === 'item' ? 'item:' + (cur.listId || '') : 'tbl:' + cur.headers.join('|').slice(0, 240);
     const hidden = hiddenOf(hkey), all = fieldList(), hideEmpty = hideEmptyOn();
@@ -163,13 +163,14 @@
   const css = document.createElement('style');
   css.textContent = `.tbl-expand-btn{position:absolute;top:4px;right:6px;z-index:20;opacity:.0;transition:opacity .15s;padding:2px 8px;font-size:12px;border-radius:6px;border:1px solid var(--border);background:var(--card);cursor:pointer;} .table-wrap:hover>.tbl-expand-btn,.tbl-expand-wrap:hover>.tbl-expand-btn{opacity:1;} .tbl-expand-btn:focus{opacity:1;}
     #tblExpandOverlay{display:none;position:fixed;inset:0;z-index:100000;background:var(--card);color:inherit;flex-direction:column;} #tblExpandOverlay .te-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);} #tblExpandOverlay .te-body{flex:1;overflow:auto;padding:0 14px 14px;} :where(#tblExpandOverlay) :where(table){width:100%;border-collapse:collapse;font-size:13px;} :where(#tblExpandOverlay) :where(th){position:sticky;top:0;background:var(--gray-100);color:var(--gray-700);z-index:3;text-align:left;padding:8px 10px;border-bottom:1px solid var(--gray-300);} :where(#tblExpandOverlay) :where(td){padding:6px 10px;border-bottom:1px solid var(--border);} #tblExpandOverlay .te-combo{min-width:300px;flex:1;max-width:560px;}`;
+  css.textContent += '#teSumBar{display:none;flex:none;overflow:hidden;position:relative;background:var(--acc-grad,linear-gradient(120deg,#0f2a5e,#1e40af 60%,#2563eb));color:#fff;border-top:3px solid rgba(255,255,255,.35);box-shadow:0 -6px 18px rgba(0,0,0,.22);padding:0 14px;height:62px}#teSumTrack{position:relative;height:100%;will-change:transform}#teSumTrack .sb-c{position:absolute;top:0;bottom:0;box-sizing:border-box;padding:6px 8px 5px;display:flex;flex-direction:column;justify-content:space-between;border-left:1px solid rgba(255,255,255,.12);min-width:0}#teSumTrack .sb-c.on{background:rgba(255,255,255,.10)}#teSumTrack .sb-v{font-size:16px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}#teSumTrack .sb-c:not(.on) .sb-v{opacity:.35;font-weight:600}#teSumTrack .sb-s{width:100%;max-width:100%;margin:0;padding:1px 4px;font-size:11px;border-radius:6px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#fff;cursor:pointer;height:22px}#teSumTrack .sb-s option{color:#0f172a;background:#fff}#teSumTrack .sb-s:hover{background:rgba(255,255,255,.22)}#teSumTrack .sb-sig{font-size:26px;font-weight:800;opacity:.85;line-height:50px;text-align:center;display:block}';
   css.textContent += '#tblExpandOverlay .te-bar{position:relative;z-index:41;} #tblExpandOverlay .te-body{position:relative;z-index:1;} #tblExpandOverlay .combo-list{z-index:100001;} #dtrkFB .combo-list{z-index:1200;}';
   document.head.appendChild(css);
   const ov = document.createElement('div'); ov.id = 'tblExpandOverlay';
-  ov.innerHTML = '<div class="te-bar"><strong id="teTitle" style="font-size:15px;">Table</strong><select id="teCol" style="margin:0;width:auto;max-width:220px;"></select><div class="te-combo" id="teCombo"></div><span id="teCount" class="text-sm" style="color:var(--gray-500);"></span><div class="spacer" style="flex:1"></div><button id="teExcel" class="success small" type="button">⬇ Excel</button><button id="teEmail" class="secondary small" type="button">📧 Email</button><button id="tePrint" class="ghost small" type="button">🖨 Print</button><button id="teClose" class="ghost small" type="button">✖ Close</button></div><div id="teExtra" style="display:none;padding:8px 14px;border-bottom:1px solid var(--border);position:relative;z-index:40;background:var(--card);"></div><div class="te-body" id="teBody"></div>';
+  ov.innerHTML = '<div class="te-bar"><strong id="teTitle" style="font-size:15px;">Table</strong><select id="teCol" style="margin:0;width:auto;max-width:220px;"></select><div class="te-combo" id="teCombo"></div><span id="teCount" class="text-sm" style="color:var(--gray-500);"></span><div class="spacer" style="flex:1"></div><button id="teExcel" class="success small" type="button">⬇ Excel</button><button id="teEmail" class="secondary small" type="button">📧 Email</button><button id="tePrint" class="ghost small" type="button">🖨 Print</button><button id="teSumToggle" class="secondary small" type="button" title="Show or hide the summary bar at the bottom of this list">Σ Summary bar: turn on</button><button class="secondary small te-sa" data-op="sum" type="button" title="Sum of every numeric column">Σ Sum — all columns</button><button class="secondary small te-sa" data-op="avg" type="button" title="Average of every numeric column">x̄ Average — all columns</button><button class="secondary small te-sa" data-op="max" type="button" title="Largest value of every numeric / date column">▲ Max — all columns</button><button class="secondary small te-sa" data-op="min" type="button" title="Smallest value of every numeric / date column">▼ Min — all columns</button><button class="secondary small te-sa" data-op="cnt" type="button" title="Number of filled cells of every column"># Count — all columns</button><button class="secondary small te-sa" data-op="dst" type="button" title="Number of different values of every column">◇ Distinct — all columns</button><button class="secondary small te-sa" data-op="" type="button" title="Clear every column summary">✖ Remove all summaries</button><button id="teClose" class="ghost small" type="button">✖ Close</button></div><div id="teExtra" style="display:none;padding:8px 14px;border-bottom:1px solid var(--border);position:relative;z-index:40;background:var(--card);"></div><div class="te-body" id="teBody"></div><div id="teSumBar"><div id="teSumTrack"></div></div>';
   document.body.appendChild(ov);
   const SKIP = new Set(['mappingTable', 'inlineEditTable', 'wFefoUploadMapTable', 'incUploadMapTable', 'plDataTable', 'dpDataTable', 'mdpImpTable', 'wGRBTable', 'wGRBUpMapTable']);
-  const ok = t => t && !SKIP.has(t.id) && !t.closest('.pl-card, #view-fdplan, #view-fdplan-upload, #view-fddemand, #view-roster, #view-brkplan, #view-locsign, #view-att, #view-otrules, #view-foc, #view-mgt, #view-mgw, #view-wh3d') && !t.classList.contains('map-table') && !t.closest('#tblExpandOverlay,[id$="Modal"],#gdModal,.modal');
+  const ok = t => t && !SKIP.has(t.id) && !t.closest('.pl-card, #view-fdplan, #view-fdplan-upload, #view-fddemand, #view-demandplan, #dmpDrill, #view-roster, #view-brkplan, #view-locsign, #view-att, #view-otrules, #view-foc, #view-mgt, #view-mgw, #view-wh3d, #rsBox') && !t.classList.contains('map-table') && !t.classList.contains('pd-g') && !t.closest('#tblExpandOverlay,[id$="Modal"],#gdModal,.modal');
   let tbl = null, sel = [], colSel = {}, colOpts = {}, gOpts = new Set();
   const rowsOf = () => Array.from(tbl.tBodies).flatMap(b => Array.from(b.rows));
   const cellText = c => String(c.textContent || '').replace(/\s+/g, ' ').trim();
@@ -186,7 +187,50 @@
       r.style.display = hit ? '' : 'none'; if (hit) shown++;
     });
     $('teCount').textContent = `${shown.toLocaleString()} of ${total.toLocaleString()} row(s)`;
+    try { sumUpdate(); } catch (e) {}
   }
+  /* ---------- summary row: the user picks Sum / Average / Max / Min / Count / Distinct for every column (calculated on the rows shown) ---------- */
+  const SUM_OPS = [['', '— none'], ['sum', 'Σ Sum'], ['avg', 'x̄ Average'], ['max', '▲ Max'], ['min', '▼ Min'], ['cnt', '# Count'], ['dst', '◇ Distinct']], SUM_KEY = 'orbit_te_sum|';
+  const numOf = t => { t = String(t).replace(/\s+/g, ' ').trim(); if (!/^[-+(]?\d[\d,]*(\.\d+)?\)?\s?%?$/.test(t) && !/^[-+]?\.\d+$/.test(t)) return null; const neg = /^\(.*\)$/.test(t); const n = parseFloat(t.replace(/[,%()\s]/g, '')); return isFinite(n) ? (neg ? -n : n) : null; };
+  const MON = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  const dateOf = t => { t = String(t).trim(); let m = /^(\d{1,2}) ([A-Za-z]{3}) (\d{4})/.exec(t); if (m && m[2].toLowerCase() in MON) return Date.UTC(+m[3], MON[m[2].toLowerCase()], +m[1]); m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t); if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1]); m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+  const fmtN = n => (Math.round(n * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const sumKeyOf = i => { const hr = tbl && tbl.tHead && tbl.tHead.rows[0]; return SUM_KEY + $('teTitle').textContent.slice(0, 60) + '|' + (hr && hr.cells[i] ? cellText(hr.cells[i]) : i); };
+  const sumGet = i => { try { return localStorage.getItem(sumKeyOf(i)) || ''; } catch (e) { return ''; } }, sumSet = (i, v) => { try { v ? localStorage.setItem(sumKeyOf(i), v) : localStorage.removeItem(sumKeyOf(i)); } catch (e) {} };
+  function sumCalc(i, op) {
+    const cells = rowsOf().filter(r => r.style.display !== 'none' && !(r.cells.length === 1 && r.cells[0].colSpan > 1)).map(r => r.cells[i]).filter(Boolean).map(c => ({ t: cellText(c) })).filter(x => x.t !== '' && x.t !== '—' && x.t !== '-');
+    if (op === 'cnt') return String(cells.length.toLocaleString()); if (op === 'dst') return new Set(cells.map(x => x.t.toLowerCase())).size.toLocaleString();
+    const nums = cells.map(x => numOf(x.t)).filter(x => x !== null), isNum = cells.length && nums.length >= cells.length * 0.6;
+    if (isNum) { if (!nums.length) return ''; if (op === 'sum') return fmtN(nums.reduce((a, b) => a + b, 0)); if (op === 'avg') return fmtN(nums.reduce((a, b) => a + b, 0) / nums.length); if (op === 'max') return fmtN(Math.max(...nums)); if (op === 'min') return fmtN(Math.min(...nums)); }
+    if (op === 'max' || op === 'min') { const ds = cells.map(x => [dateOf(x.t), x.t]).filter(x => x[0] !== null); if (ds.length && ds.length >= cells.length * 0.6) return ds.reduce((a, b) => (op === 'max' ? b[0] > a[0] : b[0] < a[0]) ? b : a)[1]; }
+    return 'n/a';
+  }
+  /* the summary bar sits under the list (pinned to the bottom of the window) and each box lines up under its column */
+  const SUMON_KEY = 'orbit_te_sumbar', sumOn = () => { try { return localStorage.getItem(SUMON_KEY) === '1'; } catch (e) { return false; } };
+  function sumSetOn(on) { try { localStorage.setItem(SUMON_KEY, on ? '1' : '0'); } catch (e) {} const b = $('teSumBar'); if (b && tbl) b.style.display = on ? 'block' : 'none'; const t = $('teSumToggle'); if (t) t.textContent = 'Σ Summary bar: ' + (on ? 'turn off' : 'turn on'); if (on) { sumUpdate(); setTimeout(sumLayout, 50); } }
+  const sumCells = () => Array.from(document.querySelectorAll('#teSumTrack > .sb-c'));
+  function sumLayout() {
+    const bar = $('teSumBar'), tr = $('teSumTrack'); if (!tbl || !tr || bar.style.display === 'none') return; const hr = tbl.tHead && tbl.tHead.rows[0]; if (!hr) return;
+    const cs = sumCells(), body = $('teBody'), x0 = hr.getBoundingClientRect().left;
+    cs.forEach((c, i) => { const th = hr.cells[i]; if (!th || th.style.display === 'none') { c.style.display = 'none'; return; } const r = th.getBoundingClientRect(); c.style.display = ''; c.style.width = Math.max(0, r.width) + 'px'; c.style.left = (r.left - x0) + 'px'; });
+    tr.style.width = tbl.scrollWidth + 'px'; tr.style.transform = 'translateX(' + (-body.scrollLeft) + 'px)'; bar.style.paddingLeft = getComputedStyle(body).paddingLeft; bar.style.paddingRight = getComputedStyle(body).paddingRight;
+  }
+  function sumUpdate() {
+    if (!tbl) return; sumCells().forEach((td, i) => { const op = td.dataset.op || '', out = td.querySelector('.sb-v'), lab = td.querySelector('.sb-t'); td.classList.toggle('on', !!op); if (out) out.textContent = op ? sumCalc(i, op) : '—'; if (lab) lab.textContent = ''; });
+    sumLayout();
+  }
+  function sumBuild() {
+    const bar = $('teSumBar'), tr = $('teSumTrack'); tr.innerHTML = ''; if (!tbl || !tbl.tHead || !tbl.tBodies.length || !tbl.tHead.rows[0]) { bar.style.display = 'none'; return; } const hr = tbl.tHead.rows[0], n = hr.cells.length; if (!n) { bar.style.display = 'none'; return; }
+    bar.style.display = sumOn() ? 'block' : 'none'; { const t = $('teSumToggle'); if (t) t.textContent = 'Σ Summary bar: ' + (sumOn() ? 'turn off' : 'turn on'); }
+    for (let i = 0; i < n; i++) { const td = document.createElement('div'); td.className = 'sb-c'; const nx = hr.cells[i].dataset && hr.cells[i].dataset.noexport, hash = cellText(hr.cells[i]) === '#';
+      if (nx) { td.dataset.skip = '1'; tr.appendChild(td); continue; }
+      if (hash) { td.dataset.skip = '1'; td.innerHTML = '<span class="sb-sig" title="Summary of the rows shown">Σ</span>'; tr.appendChild(td); continue; }
+      const op = sumGet(i); td.dataset.op = op; td.innerHTML = `<b class="sb-v"></b><select class="sb-s" title="${escapeHtml(cellText(hr.cells[i]))} — choose the summary">${SUM_OPS.map(([v, t]) => `<option value="${v}"${v === op ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+      td.querySelector('select').addEventListener('change', e => { td.dataset.op = e.target.value; sumSet(i, e.target.value); sumUpdate(); }); tr.appendChild(td); }
+    try { new MutationObserver(() => sumLayout()).observe(tbl.tHead, { attributes: true, subtree: true, attributeFilter: ['style'] }); } catch (e) {}
+    try { new ResizeObserver(() => sumLayout()).observe(tbl); } catch (e) {}
+  }
+  function sumAll(op) { sumCells().forEach((td, i) => { const sl = td.querySelector('select'); if (!sl) return; let v = op; if (op && op !== 'cnt' && op !== 'dst') { const vis = rowsOf().filter(r => r.style.display !== 'none').map(r => r.cells[i]).filter(Boolean).map(cellText).filter(Boolean), nn = vis.filter(t => numOf(t) !== null).length; if (!vis.length || nn < vis.length * 0.6) v = ''; } sl.value = v; td.dataset.op = v; sumSet(i, v); }); sumUpdate(); }
   function buildCombo() {
     const colIdx = $('teCol').value === '' ? -1 : parseInt($('teCol').value, 10), seen = new Set();
     rowsOf().forEach(r => Array.from(r.cells).forEach((c, i) => { if (colIdx >= 0 && i !== colIdx) return; if (c.dataset && c.dataset.noexport) return; const t = cellText(c); if (t && t.length <= 60 && seen.size < 3000) seen.add(t); }));
@@ -219,20 +263,25 @@
     const hr = tbl.tHead && tbl.tHead.rows.length ? tbl.tHead.rows[tbl.tHead.rows.length - 1] : tbl.rows[0];
     $('teCol').innerHTML = '<option value="">All columns</option>' + (hr ? Array.from(hr.cells).map((c, i) => `<option value="${i}">${escapeHtml(cellText(c) || 'Column ' + (i + 1))}</option>`).join('') : '');
     $('teBody').innerHTML = ''; $('teBody').appendChild(tbl);
-    buildColFilters(); buildCombo(); apply(); ov.style.display = 'flex';
+    buildColFilters(); sumBuild(); buildCombo(); apply(); ov.style.display = 'flex'; setTimeout(sumLayout, 60); setTimeout(sumLayout, 400);
   }
   $('teCol').addEventListener('change', () => { sel = []; buildCombo(); apply(); });
+  $('teBody').addEventListener('scroll', () => sumLayout()); window.addEventListener('resize', () => setTimeout(sumLayout, 50));
+  $('teSumToggle').addEventListener('click', () => sumSetOn(!sumOn()));
+  ov.querySelectorAll('.te-sa').forEach(b => b.addEventListener('click', () => { if (b.dataset.op) sumSetOn(true); sumAll(b.dataset.op); }));
   ov.addEventListener('dblclick', e => { const td = e.target.closest && e.target.closest('td[data-loc]'); if (td && typeof dtrk_showCell === 'function') dtrk_showCell(td.dataset.loc, td.dataset.day); });
   window.tableExpandRefresh = id => { if (ov.style.display === 'flex' && ov.dataset.src === id) { const t = document.getElementById(id); if (t) open(t, true); } };
-  $('teClose').addEventListener('click', () => { restoreExtra(); ov.style.display = 'none'; $('teBody').innerHTML = ''; tbl = null; });
+  $('teClose').addEventListener('click', () => { restoreExtra(); $('teSumBar').style.display = 'none'; ov.style.display = 'none'; $('teBody').innerHTML = ''; tbl = null; });
   document.addEventListener('keydown', e => { const mm = document.querySelector('#wMailModal'); if (e.key === 'Escape' && ov.style.display === 'flex' && document.querySelector('#gdModal').style.display !== 'flex' && !(mm && mm.style.display === 'flex') && !(document.querySelector('#fdTripModal') && document.querySelector('#fdTripModal').style.display === 'flex')) $('teClose').click(); });
   $('teExcel').addEventListener('click', () => {
     if (!tbl || typeof XLSX === 'undefined') return;
     const hrs = tbl.tHead ? Array.from(tbl.tHead.rows).filter(r => !r.classList.contains('te-filters')) : [];
     const hr = hrs.length ? hrs[hrs.length - 1] : tbl.rows[0];
     const nxI = nxOf(hr), aoa = [hr ? Array.from(hr.cells).filter((c, i) => !nxI.has(i)).map(cellText) : []].concat(rowsOf().filter(r => r.style.display !== 'none' && !(r.cells.length === 1 && r.cells[0].colSpan > 1)).map(r => Array.from(r.cells).filter((c, i) => !nxI.has(i)).map(c => { const t = cellText(c); return t !== '' && !isNaN(Number(t.replace(/,/g, ''))) && !/^0\d/.test(t) ? Number(t.replace(/,/g, '')) : t; })));
+    { const sr = sumRowData(); if (sr) aoa.push(sr); }
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'List'); XLSX.writeFile(wb, `List_${new Date().toISOString().slice(0, 10)}.xlsx`);
   });
+  function sumRowData() { if (!sumOn()) return null; const cs = sumCells(); let any = false; const hr = tbl.tHead.rows[0], nx = nxOf(hr), out = cs.map((td, i) => { if (nx.has(i)) return null; const op = td.dataset.op || ''; if (!op) return ''; any = true; return SUM_OPS.find(x => x[0] === op)[1].replace(/^\S+\s/, '') + ': ' + sumCalc(i, op); }).filter(v => v !== null); return any ? out : null; }
   /* what is currently displayed (visible rows only) — used by Email and Print */
   function tdata() {
     if (!tbl) return null;
@@ -244,7 +293,8 @@
     const parts = [];
     if (sel.length) parts.push('Search: ' + sel.join(', ') + ($('teCol').value !== '' ? ' in ' + headers[parseInt($('teCol').value, 10)] : ''));
     Object.entries(colSel).forEach(([i, v]) => { if (v && v.length) parts.push((headers[i] || 'Column ' + (+i + 1)) + ': ' + v.join(', ')); });
-    return { title: $('teTitle').textContent.replace(/^\s*⤢\s*/, '').trim() || 'List', headers, rows, note: `${rows.length} row(s)` + (parts.length ? ' · Filter — ' + parts.join(' · ') : '') };
+    const nRows = rows.length; { const sr = sumRowData(); if (sr) rows.push(sr); }
+    return { title: $('teTitle').textContent.replace(/^\s*⤢\s*/, '').trim() || 'List', headers, rows, note: `${nRows} row(s)` + (parts.length ? ' · Filter — ' + parts.join(' · ') : '') };
   }
   window.tableExpandData = tdata;
   $('teEmail').addEventListener('click', () => { const d = tdata(); if (!d || !d.rows.length) { $('teCount').textContent = '⚠ No rows are displayed — nothing to email.'; return; } wMail_open('te'); });
@@ -410,7 +460,7 @@ function wPick_render() {
   const fmt = v => (typeof v === 'number') ? v.toLocaleString(undefined, { maximumFractionDigits: 6 }) : escapeHtml(String(v ?? ''));
   $('wPickHead').innerHTML = '<tr>' + t.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('') + '</tr>';
   let nearN = 0;
-  $('wPickBody').innerHTML = t.data.map((r, ri) => { const xf = wExp_flag(t.rows[ri] && t.rows[ri].exp); if (xf) nearN++; return `<tr class="${xf ? 'exp-row-near' : ''}">${r.map((v, i) => { const xc = xf && (i === 1 || i === 4) ? (xf.expired ? 'exp-expired' : 'exp-near') : ''; const tag = xf && i === 4 ? `<span class="exp-tag ${xf.expired ? 'exp' : ''}">${xf.label}</span>` : ''; return `<td class="${typeof v === 'number' ? 'fefo-num' : ''} ${xc}">${fmt(v)}${tag}</td>`; }).join('')}</tr>`; }).join('') +
+  $('wPickBody').innerHTML = t.data.map((r, ri) => { const xf = wExp_flag(t.rows[ri] && t.rows[ri].exp); if (xf) nearN++; return `<tr class="${xf ? 'exp-row-near' : ''}">${r.map((v, i) => { const xc = xf && (i === 1 || i === 4) ? (xf.expired ? 'exp-expired' : 'exp-near') : ''; const tag = xf && i === 4 ? `<span class="exp-tag ${xf.expired ? 'exp' : ''}">${escapeHtml(xf.label)}</span>` : ''; return `<td class="${typeof v === 'number' ? 'fefo-num' : ''} ${xc}">${fmt(v)}${tag}</td>`; }).join('')}</tr>`; }).join('') +
     (t.data.length ? `<tr style="font-weight:700;background:var(--gray-100);">${t.totals.map(v => `<td class="${typeof v === 'number' ? 'fefo-num' : ''}">${fmt(v)}</td>`).join('')}</tr>` : '');
   const scope = wFefo_getFilterSummary() ? ' (visible/filtered rows only)' : '';
   $('wPickInfo').textContent = `${t.data.length} picking line(s) consolidated by Location + SKU + Batch across all order groups${scope}.` + (nearN ? ` ⏳ ${nearN} line(s) expire within ${wExp_limit()} days (highlighted).` : '') + (t.noFactor ? ` ⚠ ${t.noFactor} allocation row(s) skipped: no UOM factor.` : '');
@@ -429,7 +479,7 @@ function wMail_data() {
   }
   if (wMail.src === 'ext') {
     const t = window.extMailData && window.extMailData(); if (!t || !t.rows.length) throw new Error('Nothing to email.');
-    return { title: t.title, sheet: t.sheet || 'List', headers: t.headers, rows: t.rows, totalRow: false, note: t.note, html: t.html, xl: t.xl };
+    return { title: t.title, sheet: t.sheet || 'List', headers: t.headers, rows: t.rows, totalRow: false, note: t.note, html: t.html, raw: t.raw, xl: t.xl };
   }
   if (wMail.src === 'te') {
     const t = window.tableExpandData && window.tableExpandData(); if (!t || !t.rows.length) throw new Error('No rows are displayed in the expanded list.');
@@ -452,6 +502,7 @@ function wMail_data() {
   return { title: 'FEFO Batch Allocation', sheet: 'FEFO Allocation', headers: d.headers, rows: d.rows, totalRow: false, note: `${d.rows.length} row(s)` + (f ? ' · Filter: ' + f : '') + loc };
 }
 function wMail_html(d, maxRows) {
+  if (d.html && d.raw) return d.html;
   if (d.html) return `<div style="font-family:Segoe UI,Arial,sans-serif;"><h3 style="margin:0 0 4px;">${escapeHtml(d.title)}</h3><div style="color:#64748b;font-size:12px;margin-bottom:8px;">${escapeHtml(d.note)} · ${new Date().toLocaleString()}</div>${d.html}</div>`;
   const th = 'border:1px solid #cbd5e1;padding:4px 8px;background:#f1f5f9;text-align:left;font-size:12px;', td = 'border:1px solid #e2e8f0;padding:4px 8px;font-size:12px;';
   const fmt = v => typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: 6 }) : escapeHtml(String(v ?? ''));
